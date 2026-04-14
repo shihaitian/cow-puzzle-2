@@ -1,8 +1,9 @@
 import { DIFF_LABELS } from './constants.js';
-import { fetchPuzzle, prefetchPuzzle, getPrefetched, fetchCampaignConfig } from './api.js';
-import { state, loadProgress, saveProgress, initGameState, undoLastAction } from './game.js';
+import { fetchPuzzle, prefetchPuzzle, getPrefetched } from './api.js';
+import { state, loadProgress, saveProgress, initGameState, undoLastAction, buildLevelResult } from './game.js';
 import { renderBoard, renderHearts, revealAllCows, updateCell } from './board.js';
 import { setupBoardInteraction, setGameOverCallback } from './interaction.js';
+import { computeNextLevel, updatePlayerState, getFallbacks } from './campaign-engine.js';
 
 let survivalTimerHandle = null;
 
@@ -16,7 +17,11 @@ export function showMenu() {
   document.getElementById('result-overlay').classList.remove('show');
   clearSurvivalTimer();
   loadProgress();
-  document.getElementById('progress-info').textContent = `闯关进度: 第 ${state.campaignLevel} 关`;
+  const ps = state.playerState;
+  const nextLvl = computeNextLevel(ps);
+  const label = DIFF_LABELS[nextLvl.difficulty] || nextLvl.difficulty;
+  document.getElementById('progress-info').textContent =
+    `第 ${ps.campaignLevel} 关 · ${nextLvl.phaseName || ''}`;
 }
 
 export async function showModeScreen(mode) {
@@ -30,13 +35,15 @@ export async function showModeScreen(mode) {
 
   if (mode === 'campaign') {
     title.textContent = '闯关模式';
-    const cfg = await fetchCampaignConfig(state.campaignLevel);
+    const ps = state.playerState;
+    const cfg = computeNextLevel(ps);
+    const dl = DIFF_LABELS[cfg.difficulty] || cfg.difficulty;
     const btn = document.createElement('button');
     btn.className = 'menu-btn primary';
     btn.style.width = '100%';
     btn.style.gridColumn = '1 / -1';
-    btn.innerHTML = `第 ${state.campaignLevel} 关<br><span style="font-size:13px;opacity:0.7">${cfg.N}x${cfg.N} ${cfg.difficultyLabel}</span>`;
-    btn.onclick = () => startGame(cfg.N, cfg.difficulty);
+    btn.innerHTML = `第 ${ps.campaignLevel} 关<br><span style="font-size:13px;opacity:0.7">${cfg.N}x${cfg.N} ${dl}</span><br><span style="font-size:11px;opacity:0.5">${cfg.phaseLabel || ''}</span>`;
+    btn.onclick = () => startCampaignLevel(cfg);
     grid.appendChild(btn);
     grid.style.gridTemplateColumns = '1fr';
   } else if (mode === 'survival') {
@@ -63,14 +70,20 @@ export async function showModeScreen(mode) {
   }
 }
 
-async function startGame(N, targetDifficulty) {
+async function startCampaignLevel(cfg) {
+  // cfg comes from computeNextLevel: { N, difficulty, phaseName, phaseLabel, isConsolidation }
+  state._currentCampaignCfg = cfg;
+  await startGame(cfg.N, cfg.difficulty, getFallbacks(cfg.difficulty));
+}
+
+async function startGame(N, targetDifficulty, fallbacks) {
   document.getElementById('mode-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'none';
   document.getElementById('generating').classList.add('show');
 
   let puzzle = await getPrefetched();
   if (!puzzle || puzzle.N !== N || (targetDifficulty && puzzle.difficulty !== targetDifficulty)) {
-    try { puzzle = await fetchPuzzle(N, targetDifficulty); } catch (e) { puzzle = null; }
+    try { puzzle = await fetchPuzzle(N, targetDifficulty, fallbacks); } catch (e) { puzzle = null; }
   }
 
   document.getElementById('generating').classList.remove('show');
@@ -86,8 +99,9 @@ async function startGame(N, targetDifficulty) {
   // Render
   const badge = document.getElementById('level-badge');
   if (state.currentModeType === 'campaign') {
-    const dl = DIFF_LABELS[puzzle.difficulty] || '';
-    badge.textContent = `第 ${state.campaignLevel} 关 · ${dl}`;
+    const dl = DIFF_LABELS[puzzle.difficulty] || puzzle.difficulty;
+    const cfg = state._currentCampaignCfg;
+    badge.textContent = `第 ${state.playerState.campaignLevel} 关 · ${dl}`;
   } else if (state.currentModeType === 'survival') {
     badge.textContent = `生存 R${state.survivalRound + 1}`;
   } else {
@@ -107,10 +121,18 @@ async function startGame(N, targetDifficulty) {
 }
 
 function prefetchNext() {
-  if (state.currentModeType === 'campaign') {
-    fetchCampaignConfig(state.campaignLevel + 1).then(cfg => {
-      prefetchPuzzle(cfg.N, cfg.difficulty);
-    }).catch(() => {});
+  if (state.currentModeType === 'campaign' && state.playerState) {
+    // Speculatively compute next level assuming a win
+    const speculativeResult = {
+      N: state.currentPuzzle.N,
+      difficulty: state.currentDifficulty,
+      result: 'win', errors: 0, timeMs: 30000,
+    };
+    const cfg = state._currentCampaignCfg;
+    if (cfg && cfg.isConsolidation) speculativeResult.isConsolidation = true;
+    const nextState = updatePlayerState(state.playerState, speculativeResult);
+    const nextCfg = computeNextLevel(nextState);
+    prefetchPuzzle(nextCfg.N, nextCfg.difficulty, getFallbacks(nextCfg.difficulty));
   }
 }
 
@@ -152,6 +174,16 @@ function updateTimerDisplay() {
 function endGame(success) {
   state.gameState = success ? 'success' : 'fail';
   clearSurvivalTimer();
+
+  // Record result for adaptive campaign
+  if (state.currentModeType === 'campaign' && state.playerState) {
+    const result = buildLevelResult(success);
+    const cfg = state._currentCampaignCfg;
+    if (cfg && cfg.isConsolidation) result.isConsolidation = true;
+    state.playerState = updatePlayerState(state.playerState, result);
+    saveProgress();
+  }
+
   if (!success) revealAllCows();
   setTimeout(() => showResult(success), success ? 400 : 800);
 }
@@ -169,11 +201,10 @@ function showResult(success) {
     title.style.color = '#81C784';
 
     if (state.currentModeType === 'campaign') {
-      state.campaignLevel++;
-      saveProgress();
-      fetchCampaignConfig(state.campaignLevel).then(cfg => {
-        detail.textContent = `下一关: 第 ${state.campaignLevel} 关 (${cfg.N}x${cfg.N} ${cfg.difficultyLabel})`;
-      });
+      const ps = state.playerState;
+      const nextCfg = computeNextLevel(ps);
+      const dl = DIFF_LABELS[nextCfg.difficulty] || nextCfg.difficulty;
+      detail.textContent = `下一关: 第 ${ps.campaignLevel} 关 (${nextCfg.N}x${nextCfg.N} ${dl})`;
       btn.textContent = '下一关';
       btn.onclick = () => { overlay.classList.remove('show'); showModeScreen('campaign'); };
     } else if (state.currentModeType === 'survival') {
@@ -184,7 +215,7 @@ function showResult(success) {
       btn.textContent = '继续挑战';
       btn.onclick = () => { overlay.classList.remove('show'); startSurvivalRound(); };
     } else {
-      detail.textContent = `难度: ${state.currentPuzzle.difficulty || '未知'}`;
+      detail.textContent = `难度: ${DIFF_LABELS[state.currentPuzzle.difficulty] || state.currentPuzzle.difficulty}`;
       btn.textContent = '再来一局';
       btn.onclick = () => { overlay.classList.remove('show'); startGame(state.currentPuzzle.N); };
     }

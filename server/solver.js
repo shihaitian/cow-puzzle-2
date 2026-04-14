@@ -3,7 +3,9 @@
 // T1: region naked singles (no row/col knowledge needed)
 // T2: row/col naked singles (requires discovering row/col uniqueness)
 // T3: region-line interaction
-// T4: trial & contradiction
+// T4: trial & contradiction — shallow (0 extra cows before contradiction)
+// T5: trial & contradiction — medium (1-2 extra cows before contradiction)
+// T6: trial & contradiction — deep (3+ extra cows before contradiction)
 
 export function solvePuzzle(N, colorBoard) {
   const possible = Array.from({ length: N }, () => new Array(N).fill(true));
@@ -167,8 +169,8 @@ export function solvePuzzle(N, colorBoard) {
     return changed;
   }
 
-  // T4: Trial & contradiction
-  function applyT4() {
+  // T4/T5/T6: Trial & contradiction with depth tracking
+  function applyTrial() {
     for (let r = 0; r < N; r++)
       for (let c = 0; c < N; c++) {
         if (!isCandidate(r, c)) continue;
@@ -179,6 +181,7 @@ export function solvePuzzle(N, colorBoard) {
         const stf = techFloor;
         const sra = rowColActive;
         placeCow(r, c);
+        const cowsAfterPlace = cowsFound;
         let contra = false, prog = true;
         while (prog) {
           prog = false;
@@ -191,12 +194,21 @@ export function solvePuzzle(N, colorBoard) {
           const r3 = applyT3();
           if (r3) { prog = true; continue; }
         }
+        const extraCows = cowsFound - cowsAfterPlace;
         for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { possible[i][j] = sp[i][j]; found[i][j] = sf[i][j]; }
         cowsFound = sc;
         stepTechs.length = st;
         techFloor = stf;
         rowColActive = sra;
-        if (contra) { eliminate(r, c); techFloor = Math.max(techFloor, 4); return true; }
+        if (contra) {
+          let depth;
+          if (extraCows === 0) depth = 4;       // shallow: pure elimination contradiction
+          else if (extraCows <= 2) depth = 5;    // medium: 1-2 forced placements then contradiction
+          else depth = 6;                         // deep: 3+ forced placements then contradiction
+          techFloor = Math.max(techFloor, depth);
+          eliminate(r, c);
+          return true;
+        }
       }
     return false;
   }
@@ -212,7 +224,7 @@ export function solvePuzzle(N, colorBoard) {
     if (r2) { progress = true; continue; }
     const r3 = applyT3();
     if (r3) { progress = true; continue; }
-    const r4 = applyT4();
+    const r4 = applyTrial();
     if (r4) { progress = true; continue; }
   }
 
@@ -222,6 +234,8 @@ export function solvePuzzle(N, colorBoard) {
   const t2Steps = stepTechs.filter(t => t === 2).length;
   const t3Steps = stepTechs.filter(t => t === 3).length;
   const t4Steps = stepTechs.filter(t => t === 4).length;
+  const t5Steps = stepTechs.filter(t => t === 5).length;
+  const t6Steps = stepTechs.filter(t => t === 6).length;
   const firstNonT1 = stepTechs.findIndex(t => t > 1);
   let longestT1Start = 0;
   for (let i = 0; i < stepTechs.length; i++) { if (stepTechs[i] === 1) longestT1Start++; else break; }
@@ -230,18 +244,24 @@ export function solvePuzzle(N, colorBoard) {
     hasFreeStart,
     totalSteps: N,
     stepTechs: [...stepTechs],
-    t1Steps, t2Steps, t3Steps, t4Steps,
+    t1Steps, t2Steps, t3Steps, t4Steps, t5Steps, t6Steps,
     firstNonT1AtStep: firstNonT1 === -1 ? N : firstNonT1,
     longestT1Start,
   };
 
   let difficulty;
-  if (t2Steps === 0 && t3Steps === 0 && t4Steps === 0) difficulty = 'easy';
-  else if (t3Steps === 0 && t4Steps === 0 && firstNonT1 >= Math.floor(N / 2)) difficulty = 'easy';
-  else if (t3Steps === 0 && t4Steps === 0) difficulty = 'medium';
-  else if (t4Steps === 0) difficulty = 'hard';
-  else if (hasFreeStart && firstNonT1 >= 2) difficulty = 'hard';
-  else difficulty = 'expert';
+  if (t2Steps === 0 && t3Steps === 0 && t4Steps === 0 && t5Steps === 0 && t6Steps === 0) difficulty = 'easy';
+  else if (t3Steps === 0 && t4Steps === 0 && t5Steps === 0 && t6Steps === 0 && firstNonT1 >= Math.floor(N / 2)) difficulty = 'easy';
+  else if (t3Steps === 0 && t4Steps === 0 && t5Steps === 0 && t6Steps === 0) difficulty = 'medium';
+  else if (t4Steps === 0 && t5Steps === 0 && t6Steps === 0) difficulty = 'hard';
+  else if (t5Steps === 0 && t6Steps === 0) difficulty = 'hard+';
+  else if (t6Steps === 0) {
+    if (hasFreeStart && firstNonT1 >= 2) difficulty = 'hard+';
+    else difficulty = 'expert';
+  } else {
+    if (hasFreeStart && firstNonT1 >= 2) difficulty = 'expert';
+    else difficulty = 'nightmare';
+  }
 
   return { solved: true, difficulty, profile };
 }

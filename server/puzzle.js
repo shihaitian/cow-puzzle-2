@@ -88,8 +88,14 @@ function countSolutions(N, colorBoard) {
   return count;
 }
 
-export function generatePuzzle(N, targetDifficulty) {
-  let fallback = null;
+// Generate a puzzle with target difficulty.
+// fallbacks: ordered list of acceptable alternative difficulties (tried if exact match not found).
+export function generatePuzzle(N, targetDifficulty, fallbacks) {
+  let exactMatch = null;
+  let fallbackMatch = null;
+  let anyValid = null;
+  const fallbackSet = new Set(fallbacks || []);
+
   for (let attempt = 0; attempt < MAX_GEN_ATTEMPTS; attempt++) {
     const cows = generateCowPositions(N);
     if (!cows) continue;
@@ -99,9 +105,11 @@ export function generatePuzzle(N, targetDifficulty) {
     const result = solvePuzzle(N, colorBoard);
     if (!result.solved) continue;
     const puzzle = { N, colorBoard, cowPositions: cows, difficulty: result.difficulty, profile: result.profile };
+
     if (!targetDifficulty) return puzzle;
     if (result.difficulty === targetDifficulty) return puzzle;
-    if (!fallback) fallback = puzzle;
+    if (!fallbackMatch && fallbackSet.has(result.difficulty)) fallbackMatch = puzzle;
+    if (!anyValid) anyValid = puzzle;
   }
-  return fallback;
+  return fallbackMatch || anyValid;
 }

@@ -1,4 +1,5 @@
 import { sfxMark, sfxUnmark, sfxCowFound, sfxError, sfxWin, sfxLose } from './audio.js';
+import { createPlayerState, migrateFromV1 } from './campaign-engine.js';
 
 // Logger hook — debug.js injects a real logger; play version uses no-op
 let logger = () => {};
@@ -17,17 +18,42 @@ export const state = {
   survivalRound: 0,
   survivalTime: 0,
   survivalTimer: null,
+  // Adaptive campaign state
+  playerState: null,
+  // Performance tracking
+  levelStartTime: 0,
+  currentDifficulty: null,
 };
 
 export function loadProgress() {
   try {
-    const data = JSON.parse(localStorage.getItem('cowpuzzle_save') || '{}');
-    state.campaignLevel = data.campaignLevel || 1;
-  } catch (e) { state.campaignLevel = 1; }
+    const raw = localStorage.getItem('cowpuzzle_save');
+    if (!raw) {
+      state.playerState = createPlayerState();
+      state.campaignLevel = 1;
+      return;
+    }
+    const data = JSON.parse(raw);
+    if (data.version === 2 && data.phase !== undefined) {
+      // v2 format — full adaptive state
+      state.playerState = data;
+      state.campaignLevel = data.campaignLevel || 1;
+    } else {
+      // v1 format — migrate
+      const oldLevel = data.campaignLevel || 1;
+      state.playerState = migrateFromV1(oldLevel);
+      state.campaignLevel = oldLevel;
+    }
+  } catch (e) {
+    state.playerState = createPlayerState();
+    state.campaignLevel = 1;
+  }
 }
 
 export function saveProgress() {
-  localStorage.setItem('cowpuzzle_save', JSON.stringify({ campaignLevel: state.campaignLevel }));
+  if (state.playerState) {
+    localStorage.setItem('cowpuzzle_save', JSON.stringify(state.playerState));
+  }
 }
 
 export function initGameState(puzzle, modeType) {
@@ -39,6 +65,8 @@ export function initGameState(puzzle, modeType) {
   state.actionHistory = [];
   state.currentModeType = modeType;
   state.cellStates = Array.from({ length: puzzle.N }, () => new Array(puzzle.N).fill('hidden'));
+  state.levelStartTime = Date.now();
+  state.currentDifficulty = puzzle.difficulty;
 }
 
 // Returns the previous state for undo support
@@ -132,4 +160,15 @@ export function undoLastAction() {
     return last;
   }
   return null;
+}
+
+// Build a level result object for the adaptive engine
+export function buildLevelResult(success) {
+  return {
+    N: state.currentPuzzle?.N,
+    difficulty: state.currentDifficulty,
+    result: success ? 'win' : 'lose',
+    errors: state.errors,
+    timeMs: Date.now() - state.levelStartTime,
+  };
 }
