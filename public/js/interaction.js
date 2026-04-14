@@ -9,11 +9,27 @@ let dragAction = 'mark';
 let pendingClickRC = null;
 let pendingClickTimer = null;
 let startCell = null;
+let lastDragRow = -1;
+let lastDragCol = -1;
 let attached = false;
 
 // Callback for game-over events (set by ui.js)
 let onGameOver = null;
 export function setGameOverCallback(fn) { onGameOver = fn; }
+
+// Interpolate all grid cells between (r0,c0) and (r1,c1) inclusive
+function interpolateCells(r0, c0, r1, c1) {
+  const cells = [];
+  let dr = r1 - r0, dc = c1 - c0;
+  const steps = Math.max(Math.abs(dr), Math.abs(dc));
+  if (steps === 0) return [{ r: r0, c: c0 }];
+  for (let i = 0; i <= steps; i++) {
+    const r = r0 + Math.round(dr * i / steps);
+    const c = c0 + Math.round(dc * i / steps);
+    cells.push({ r, c });
+  }
+  return cells;
+}
 
 export function setupBoardInteraction() {
   if (attached) return;
@@ -30,6 +46,8 @@ export function setupBoardInteraction() {
     dragMarkedCells = [];
     startCell = cell;
     const sr = +cell.dataset.row, sc = +cell.dataset.col;
+    lastDragRow = sr;
+    lastDragCol = sc;
     dragAction = (state.cellStates[sr][sc] === 'marked') ? 'unmark' : 'mark';
     board.setPointerCapture(e.pointerId);
   });
@@ -38,14 +56,23 @@ export function setupBoardInteraction() {
     if (!isDragging) return;
     const el = document.elementFromPoint(e.clientX, e.clientY);
     const cell = el?.closest?.('.cell');
-    if (!cell) return;
+    if (!cell) return; // hit gap or outside — skip, don't update lastDrag
     if (cell !== startCell) {
       if (!dragDidMove) {
         dragDidMove = true;
         if (pendingClickTimer) { clearTimeout(pendingClickTimer); pendingClickTimer = null; pendingClickRC = null; }
         applyDragMark(startCell);
       }
-      applyDragMark(cell);
+      const curRow = +cell.dataset.row, curCol = +cell.dataset.col;
+      if (curRow !== lastDragRow || curCol !== lastDragCol) {
+        // Interpolate from last known cell to current cell
+        const path = interpolateCells(lastDragRow, lastDragCol, curRow, curCol);
+        for (const { r, c } of path) {
+          applyDragMarkRC(r, c);
+        }
+        lastDragRow = curRow;
+        lastDragCol = curCol;
+      }
     }
   });
 
@@ -77,12 +104,16 @@ export function setupBoardInteraction() {
 
     dragMarkedCells = [];
     startCell = null;
+    lastDragRow = -1;
+    lastDragCol = -1;
   });
 
   board.addEventListener('pointercancel', () => {
     isDragging = false;
     dragMarkedCells = [];
     startCell = null;
+    lastDragRow = -1;
+    lastDragCol = -1;
   });
 
   board.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -90,10 +121,14 @@ export function setupBoardInteraction() {
 }
 
 function applyDragMark(cell) {
-  const key = cell.dataset.row + ',' + cell.dataset.col;
+  applyDragMarkRC(+cell.dataset.row, +cell.dataset.col);
+}
+
+function applyDragMarkRC(r, c) {
+  if (r < 0 || r >= state.currentPuzzle.N || c < 0 || c >= state.currentPuzzle.N) return;
+  const key = r + ',' + c;
   if (dragMarkedCells.includes(key)) return;
   dragMarkedCells.push(key);
-  const r = +cell.dataset.row, c = +cell.dataset.col;
   if (dragMark(r, c, dragAction)) updateCell(r, c);
 }
 
