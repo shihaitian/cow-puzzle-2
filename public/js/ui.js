@@ -16,6 +16,7 @@ export function showMenu() {
   document.getElementById('mode-screen').style.display = 'none';
   document.getElementById('result-overlay').classList.remove('show');
   clearSurvivalTimer();
+  state._freePlayN = null;
   loadProgress();
   const ps = state.playerState;
   const nextLvl = computeNextLevel(ps);
@@ -52,20 +53,48 @@ export async function showModeScreen(mode) {
     btn.className = 'menu-btn secondary';
     btn.style.width = '100%';
     btn.style.gridColumn = '1 / -1';
-    btn.innerHTML = `开始挑战<br><span style="font-size:13px;opacity:0.7">从 4x4 开始，逐渐变大</span>`;
+    btn.innerHTML = `开始挑战<br><span style="font-size:13px;opacity:0.7">从 4x4 入门到 9x9 噩梦，零容错</span>`;
     btn.onclick = () => startSurvival();
     grid.appendChild(btn);
     grid.style.gridTemplateColumns = '1fr';
   } else {
-    title.textContent = '选择棋盘大小';
+    title.textContent = '自由模式';
     grid.style.gridTemplateColumns = 'repeat(3, 1fr)';
-    const labels = { 4: '入门', 5: '简单', 6: '中等', 7: '进阶', 8: '困难', 9: '专家' };
-    for (let n = 4; n <= 9; n++) {
-      const btn = document.createElement('button');
-      btn.className = 'size-btn';
-      btn.innerHTML = `${n}x${n}<div class="label">${labels[n]}</div>`;
-      btn.onclick = () => startGame(n);
-      grid.appendChild(btn);
+    // Free play: pick board size, then pick difficulty
+    if (!state._freePlayN) {
+      // Step 1: choose board size
+      for (let n = 4; n <= 9; n++) {
+        const btn = document.createElement('button');
+        btn.className = 'size-btn';
+        btn.innerHTML = `${n}x${n}`;
+        btn.onclick = () => { state._freePlayN = n; showModeScreen('free'); };
+        grid.appendChild(btn);
+      }
+    } else {
+      // Step 2: choose difficulty
+      const n = state._freePlayN;
+      title.textContent = `${n}x${n} 选择难度`;
+      grid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+      const diffs = [
+        { d: 'easy', label: '入门' }, { d: 'medium', label: '进阶' },
+        { d: 'hard', label: '烧脑' }, { d: 'hard+', label: '挑战' },
+        { d: 'expert', label: '地狱' }, { d: 'nightmare', label: '噩梦' },
+      ];
+      for (const { d, label } of diffs) {
+        const btn = document.createElement('button');
+        btn.className = 'size-btn';
+        btn.innerHTML = `${label}`;
+        btn.onclick = () => { state._freePlayN = null; startGame(n, d, getFallbacks(d)); };
+        grid.appendChild(btn);
+      }
+      // Back button
+      const backBtn = document.createElement('button');
+      backBtn.className = 'size-btn';
+      backBtn.style.gridColumn = '1 / -1';
+      backBtn.style.opacity = '0.6';
+      backBtn.innerHTML = '← 返回选棋盘';
+      backBtn.onclick = () => { state._freePlayN = null; showModeScreen('free'); };
+      grid.appendChild(backBtn);
     }
   }
 }
@@ -103,7 +132,9 @@ async function startGame(N, targetDifficulty, fallbacks) {
     const cfg = state._currentCampaignCfg;
     badge.textContent = `第 ${state.playerState.campaignLevel} 关 · ${dl}`;
   } else if (state.currentModeType === 'survival') {
-    badge.textContent = `生存 R${state.survivalRound + 1}`;
+    const sCfg = getSurvivalConfig(state.survivalRound);
+    const sDl = DIFF_LABELS[sCfg.d] || sCfg.d;
+    badge.textContent = `生存 R${state.survivalRound + 1} · ${sDl}`;
   } else {
     badge.textContent = `${N}x${N} 自由`;
   }
@@ -142,10 +173,32 @@ function startSurvival() {
   startSurvivalRound();
 }
 
+// Survival difficulty curve: board size and difficulty increase with rounds
+const SURVIVAL_CURVE = [
+  { N: 4, d: 'easy' },      // R1
+  { N: 5, d: 'easy' },      // R2
+  { N: 5, d: 'medium' },    // R3
+  { N: 6, d: 'medium' },    // R4
+  { N: 6, d: 'hard' },      // R5
+  { N: 7, d: 'hard' },      // R6
+  { N: 7, d: 'hard+' },     // R7
+  { N: 8, d: 'hard' },      // R8
+  { N: 8, d: 'hard+' },     // R9
+  { N: 8, d: 'expert' },    // R10
+  { N: 9, d: 'hard+' },     // R11
+  { N: 9, d: 'expert' },    // R12
+  { N: 9, d: 'nightmare' }, // R13+
+];
+
+function getSurvivalConfig(round) {
+  if (round < SURVIVAL_CURVE.length) return SURVIVAL_CURVE[round];
+  return SURVIVAL_CURVE[SURVIVAL_CURVE.length - 1];
+}
+
 function startSurvivalRound() {
-  const N = Math.min(4 + state.survivalRound, 9);
+  const cfg = getSurvivalConfig(state.survivalRound);
   state.currentModeType = 'survival';
-  startGame(N).then(() => startSurvivalTimer());
+  startGame(cfg.N, cfg.d, getFallbacks(cfg.d)).then(() => startSurvivalTimer());
 }
 
 function startSurvivalTimer() {
@@ -167,8 +220,11 @@ function clearSurvivalTimer() {
 
 function updateTimerDisplay() {
   const badge = document.getElementById('level-badge');
-  if (state.currentModeType === 'survival')
-    badge.textContent = `生存 R${state.survivalRound + 1} | ${state.survivalTime}s`;
+  if (state.currentModeType === 'survival') {
+    const sCfg = getSurvivalConfig(state.survivalRound);
+    const sDl = DIFF_LABELS[sCfg.d] || sCfg.d;
+    badge.textContent = `R${state.survivalRound + 1} · ${sDl} | ${state.survivalTime}s`;
+  }
 }
 
 function endGame(success) {
@@ -210,14 +266,19 @@ function showResult(success) {
     } else if (state.currentModeType === 'survival') {
       state.survivalRound++;
       state.survivalTime += 15;
-      const nextN = Math.min(4 + state.survivalRound, 9);
-      detail.textContent = `+15秒! 下一轮: ${nextN}x${nextN} | 剩余: ${state.survivalTime}s`;
+      const nextSCfg = getSurvivalConfig(state.survivalRound);
+      const nextSDl = DIFF_LABELS[nextSCfg.d] || nextSCfg.d;
+      detail.textContent = `+15秒! 下一轮: ${nextSCfg.N}x${nextSCfg.N} ${nextSDl} | 剩余: ${state.survivalTime}s`;
       btn.textContent = '继续挑战';
       btn.onclick = () => { overlay.classList.remove('show'); startSurvivalRound(); };
     } else {
-      detail.textContent = `难度: ${DIFF_LABELS[state.currentPuzzle.difficulty] || state.currentPuzzle.difficulty}`;
+      const freeDl = DIFF_LABELS[state.currentPuzzle.difficulty] || state.currentPuzzle.difficulty;
+      detail.textContent = `${state.currentPuzzle.N}x${state.currentPuzzle.N} · ${freeDl}`;
       btn.textContent = '再来一局';
-      btn.onclick = () => { overlay.classList.remove('show'); startGame(state.currentPuzzle.N); };
+      btn.onclick = () => {
+        overlay.classList.remove('show');
+        startGame(state.currentPuzzle.N, state.currentPuzzle.difficulty, getFallbacks(state.currentPuzzle.difficulty));
+      };
     }
   } else {
     icon.textContent = '\uD83D\uDE22';
