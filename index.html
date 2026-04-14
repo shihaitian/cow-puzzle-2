@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>找小牛 - Cow Puzzle</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, 'Segoe UI', sans-serif;
+  background: #1a1a2e;
+  color: #eee;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  user-select: none;
+}
+
+#app {
+  width: 100%;
+  max-width: 500px;
+  height: 100vh;
+  max-height: 900px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ===== Feedback Panel ===== */
+#feedback-panel {
+  position: fixed;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 50;
+}
+#feedback-panel.show { display: flex; }
+.fb-btn {
+  padding: 10px 14px;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 10px;
+  background: rgba(255,255,255,0.06);
+  color: #ccc;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.fb-btn:hover { background: rgba(255,255,255,0.13); color: #fff; }
+.fb-btn.fb-easy { border-color: #81C784; color: #81C784; }
+.fb-btn.fb-ok { border-color: #64B5F6; color: #64B5F6; }
+.fb-btn.fb-hard { border-color: #E57373; color: #E57373; }
+.fb-btn.fb-export { border-color: #FFD54F; color: #FFD54F; margin-top: 4px; }
+.fb-btn.active { background: rgba(255,255,255,0.2); font-weight: 700; }
+@media (max-width: 700px) {
+  #feedback-panel {
+    position: fixed;
+    right: 4px;
+    top: auto;
+    bottom: 8px;
+    transform: none;
+    flex-direction: row;
+  }
+  .fb-btn { padding: 8px 10px; font-size: 12px; }
+}
+
+/* ===== Menu Screen ===== */
+#menu-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 40px 20px;
+}
+#menu-screen h1 {
+  font-size: 42px;
+  background: linear-gradient(135deg, #f093fb, #f5576c, #fda085);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-align: center;
+  line-height: 1.3;
+}
+#menu-screen .subtitle {
+  font-size: 16px;
+  color: #888;
+  margin-bottom: 20px;
+}
+.menu-btn {
+  width: 240px;
+  padding: 16px 0;
+  border: none;
+  border-radius: 16px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  color: #fff;
+}
+.menu-btn:active { transform: scale(0.96); }
+.menu-btn.primary {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+}
+.menu-btn.secondary {
+  background: linear-gradient(135deg, #f093fb, #f5576c);
+  box-shadow: 0 4px 20px rgba(245, 87, 108, 0.3);
+}
+.menu-btn.tertiary {
+  background: linear-gradient(135deg, #4facfe, #00f2fe);
+  box-shadow: 0 4px 20px rgba(79, 172, 254, 0.3);
+}
+.level-info {
+  font-size: 14px;
+  color: #aaa;
+  margin-top: 10px;
+}
+
+/* ===== Game Screen ===== */
+#game-screen {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  padding: 12px;
+  gap: 12px;
+}
+
+/* Top Bar */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 4px;
+}
+.top-bar .left { display: flex; align-items: center; gap: 8px; }
+.top-bar .level-badge {
+  background: rgba(255,255,255,0.1);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.top-bar .cow-count {
+  font-size: 14px;
+  color: #ccc;
+}
+.top-bar .cow-count span { color: #fda085; font-weight: 700; }
+.top-bar .right { display: flex; align-items: center; gap: 4px; }
+.heart { font-size: 22px; transition: transform 0.3s, opacity 0.3s; }
+.heart.lost { opacity: 0.2; transform: scale(0.7); }
+.back-btn {
+  background: none;
+  border: none;
+  color: #aaa;
+  font-size: 22px;
+  cursor: pointer;
+  padding: 4px 8px;
+  margin-right: 8px;
+}
+.back-btn:hover { color: #fff; }
+
+/* Board */
+.board-container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.board {
+  display: grid;
+  gap: 2px;
+  background: #2d2d44;
+  padding: 3px;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  touch-action: none;
+}
+.cell {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.12s, filter 0.2s;
+  font-size: 14px;
+  font-weight: 700;
+  overflow: hidden;
+}
+.cell.marked {}
+.cell.marked::before,
+.cell.marked::after {
+  content: '';
+  position: absolute;
+  width: 55%;
+  height: 6px;
+  background: rgba(255,255,255,0.9);
+  border-radius: 3px;
+}
+.cell.marked::before { transform: rotate(45deg); }
+.cell.marked::after { transform: rotate(-45deg); }
+
+.cell.error-marked {}
+.cell.error-marked::before,
+.cell.error-marked::after {
+  content: '';
+  position: absolute;
+  width: 55%;
+  height: 6px;
+  background: #ff3333;
+  border-radius: 3px;
+}
+.cell.error-marked::before { transform: rotate(45deg); }
+.cell.error-marked::after { transform: rotate(-45deg); }
+.cell.revealed-cow {
+  filter: brightness(1.1) saturate(1.3);
+  animation: cowPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.cell.revealed-cow::after {
+  content: '';
+  position: absolute;
+  width: 60%;
+  height: 60%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='80' font-size='80'%3E%F0%9F%90%AE%3C/text%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.cell.error-flash {
+  animation: errorFlash 0.5s;
+}
+/* Border highlight for same-region cells */
+.cell .border-top { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+.cell .border-bottom { position: absolute; bottom: 0; left: 0; right: 0; height: 2px; }
+.cell .border-left { position: absolute; top: 0; left: 0; bottom: 0; width: 2px; }
+.cell .border-right { position: absolute; top: 0; right: 0; bottom: 0; width: 2px; }
+
+@keyframes cowPop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes errorFlash {
+  0%, 100% { filter: brightness(1); }
+  25% { filter: brightness(0.4) hue-rotate(30deg); }
+  50% { filter: brightness(1.5) saturate(2); }
+  75% { filter: brightness(0.6); }
+}
+
+/* Bottom Bar */
+.bottom-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 8px;
+}
+.action-btn {
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.08);
+  color: #aaa;
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+.action-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+/* ===== Overlays ===== */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 30, 0.92);
+  z-index: 100;
+  gap: 16px;
+  padding: 40px;
+  backdrop-filter: blur(8px);
+}
+.overlay.show { display: flex; }
+.overlay h2 {
+  font-size: 36px;
+  margin-bottom: 8px;
+}
+.overlay .detail {
+  font-size: 16px;
+  color: #aaa;
+  text-align: center;
+  line-height: 1.6;
+}
+.success-icon {
+  font-size: 72px;
+  animation: bounce 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes bounce {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* ===== Mode Select Screen ===== */
+#mode-screen {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px;
+  gap: 16px;
+}
+#mode-screen h2 {
+  font-size: 28px;
+  margin-bottom: 10px;
+  color: #ddd;
+}
+.size-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 300px;
+}
+.size-btn {
+  padding: 20px 0;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 14px;
+  background: rgba(255,255,255,0.05);
+  color: #ddd;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.size-btn:hover {
+  border-color: rgba(255,255,255,0.3);
+  background: rgba(255,255,255,0.1);
+}
+.size-btn .label { font-size: 12px; color: #888; margin-top: 4px; }
+
+/* Generating overlay */
+#generating {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10,10,30,0.95);
+  z-index: 200;
+  flex-direction: column;
+  gap: 16px;
+}
+#generating.show { display: flex; }
+.spinner {
+  width: 40px; height: 40px;
+  border: 4px solid rgba(255,255,255,0.1);
+  border-top-color: #667eea;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Menu Screen -->
+  <div id="menu-screen">
+    <h1>找小牛</h1>
+    <div class="subtitle">Cow Puzzle</div>
+    <button class="menu-btn primary" onclick="showModeScreen('campaign')">闯关模式</button>
+    <button class="menu-btn secondary" onclick="showModeScreen('free')">自由模式</button>
+    <button class="menu-btn tertiary" onclick="showModeScreen('survival')">生存模式</button>
+    <button class="menu-btn" onclick="showRules()" style="width:240px;background:rgba(255,255,255,0.08);font-size:15px;margin-top:4px;">游戏规则</button>
+    <div class="level-info" id="progress-info"></div>
+  </div>
+
+  <!-- Rules Overlay -->
+  <div class="overlay" id="rules-overlay" style="text-align:left;overflow-y:auto;">
+    <div style="max-width:400px;width:100%;">
+      <h2 style="text-align:center;margin-bottom:16px;font-size:28px;">游戏规则</h2>
+      <div style="font-size:14px;line-height:1.8;color:#ccc;">
+        <p style="margin-bottom:12px;">在 N x N 的彩色棋盘中找到 N 头隐藏的小牛。</p>
+        <p style="font-weight:700;color:#fda085;margin-bottom:6px;">小牛的放置规则:</p>
+        <p>1. 每<b>行</b>恰好有 1 头小牛</p>
+        <p>2. 每<b>列</b>恰好有 1 头小牛</p>
+        <p>3. 每个<b>颜色区域</b>恰好有 1 头小牛</p>
+        <p style="margin-bottom:12px;">4. 任意两头小牛不能<b>相邻</b>(包括斜向)</p>
+        <p style="font-weight:700;color:#82B1FF;margin-bottom:6px;">操作方式:</p>
+        <p><b>单击 / 拖动:</b> 标记格子(打叉排除)</p>
+        <p><b>双击:</b> 确认找牛</p>
+        <p style="margin-bottom:12px;">找到牛后，同行/列/颜色/相邻格自动排除</p>
+        <p style="font-weight:700;color:#81C784;margin-bottom:6px;">提示:</p>
+        <p>先用标记排除不可能的格子，缩小范围后再找牛!</p>
+      </div>
+      <button class="menu-btn primary" style="width:100%;margin-top:20px;" onclick="hideRules()">知道了</button>
+    </div>
+  </div>
+
+  <!-- Mode/Size Select Screen -->
+  <div id="mode-screen">
+    <button class="back-btn" onclick="showMenu()" style="align-self:flex-start;font-size:16px;margin-bottom:10px;">&#8592; 返回</button>
+    <h2 id="mode-title">选择难度</h2>
+    <div class="size-grid" id="size-grid"></div>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="game-screen">
+    <div class="top-bar">
+      <div class="left">
+        <button class="back-btn" onclick="confirmExit()">&#8592;</button>
+        <div class="level-badge" id="level-badge">第 1 关</div>
+        <div class="cow-count">剩余: <span id="remaining-cows">0</span></div>
+      </div>
+      <div class="right" id="hearts"></div>
+    </div>
+    <div class="board-container">
+      <div class="board" id="board"></div>
+    </div>
+    <div class="bottom-bar">
+      <div style="font-size:13px;color:#666;">单击/拖动=标记 | 双击=找牛</div>
+      <button class="action-btn" onclick="undoLastAction()" title="撤销">&#8634;</button>
+      <button class="action-btn" onclick="showRules()" title="规则">?</button>
+    </div>
+  </div>
+
+  <!-- Result Overlay -->
+  <div class="overlay" id="result-overlay">
+    <div class="success-icon" id="result-icon"></div>
+    <h2 id="result-title"></h2>
+    <div class="detail" id="result-detail"></div>
+    <button class="menu-btn primary" id="result-btn" style="margin-top:16px;"></button>
+    <button class="menu-btn" id="result-btn2" style="margin-top:4px;background:rgba(255,255,255,0.1);font-size:15px;" onclick="showMenu()">返回主菜单</button>
+  </div>
+
+  <!-- Generating Overlay -->
+  <div id="generating">
+    <div class="spinner"></div>
+    <div style="color:#888;">正在生成关卡...</div>
+  </div>
+
+</div>
+
+<!-- Feedback Panel (outside #app, fixed position) -->
+<div id="feedback-panel">
+  <button class="fb-btn fb-easy" onclick="setFeedback('easy')">简单</button>
+  <button class="fb-btn fb-ok" onclick="setFeedback('ok')">正常</button>
+  <button class="fb-btn fb-hard" onclick="setFeedback('hard')">难</button>
+  <button class="fb-btn fb-export" onclick="exportLog()">导出LOG</button>
+</div>
+
+<script>
+// ============================================================
+// CONSTANTS
+// ============================================================
+// 9 colors — bright candy palette, high chroma but not neon
+// HSL tuned: saturation 65-80%, lightness 58-68%, hue spaced ~40°
+const REGION_COLORS = [
+  '#FF7B7B',  // 0 coral
+  '#FFA650',  // 1 tangerine
+  '#FFD95A',  // 2 sunny
+  '#6BCB77',  // 3 mint green
+  '#4ECDC4',  // 4 aqua
+  '#5CA0E8',  // 5 sky blue
+  '#9B8FE8',  // 6 lavender
+  '#D178D1',  // 7 orchid
+  '#FF8FAB',  // 8 rose
+];
+const MAX_GEN_ATTEMPTS = 8000;
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// ============================================================
+// PUZZLE GENERATOR
+// ============================================================
+function generateCowPositions(N) {
+  const positions = new Array(N).fill(-1);
+  const colUsed = new Array(N).fill(false);
+
+  function backtrack(row) {
+    if (row === N) return true;
+    const cols = shuffle([...Array(N).keys()]);
+    for (const col of cols) {
+      if (colUsed[col]) continue;
+      // Adjacency check: only need to check row-1
+      if (row > 0 && Math.abs(positions[row - 1] - col) <= 1) continue;
+      // Also check row-2 diagonal (distance must be > 1 in both dims, but row diff is 2, so always OK)
+      // Actually row diff >= 2 means Chebyshev distance >= 2, so only row-1 matters
+      positions[row] = col;
+      colUsed[col] = true;
+      if (backtrack(row + 1)) return true;
+      positions[row] = -1;
+      colUsed[col] = false;
+    }
+    return false;
+  }
+
+  if (!backtrack(0)) return null;
+  return positions.map((col, row) => ({ row, col }));
+}
+
+function growRegions(N, cowPositions) {
+  const board = Array.from({ length: N }, () => new Array(N).fill(-1));
+  const frontiers = [];
+  const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+  cowPositions.forEach((pos, i) => {
+    board[pos.row][pos.col] = i;
+    frontiers.push({ r: pos.row, c: pos.col, color: i });
+  });
+  shuffle(frontiers);
+
+  // Free growth: no equal-size constraint, just flood fill from cow seeds
+  while (frontiers.length > 0) {
+    const idx = Math.floor(Math.random() * frontiers.length);
+    const cell = frontiers[idx];
+    frontiers.splice(idx, 1);
+
+    const neighbors = [];
+    for (const [dr, dc] of DIRS) {
+      const nr = cell.r + dr, nc = cell.c + dc;
+      if (nr >= 0 && nr < N && nc >= 0 && nc < N && board[nr][nc] === -1) {
+        neighbors.push([nr, nc]);
+      }
+    }
+
+    if (neighbors.length > 0) {
+      const [tr, tc] = neighbors[Math.floor(Math.random() * neighbors.length)];
+      board[tr][tc] = cell.color;
+      frontiers.push({ r: tr, c: tc, color: cell.color });
+      if (neighbors.length > 1) frontiers.push(cell);
+    }
+  }
+
+  // Verify all cells filled
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++)
+      if (board[r][c] === -1) return null;
+  return board;
+}
+
+// ============================================================
+// UNIQUENESS CHECKER (backtracking, counts solutions up to 2)
+// ============================================================
+function countSolutions(N, colorBoard) {
+  const placement = new Array(N).fill(-1);
+  const usedCols = new Set();
+  const usedColors = new Set();
+  let count = 0;
+
+  function backtrack(row) {
+    if (count >= 2) return;
+    if (row === N) { count++; return; }
+    for (let col = 0; col < N; col++) {
+      if (usedCols.has(col)) continue;
+      const color = colorBoard[row][col];
+      if (usedColors.has(color)) continue;
+      if (row > 0 && Math.abs(placement[row - 1] - col) <= 1) continue;
+      placement[row] = col;
+      usedCols.add(col);
+      usedColors.add(color);
+      backtrack(row + 1);
+      placement[row] = -1;
+      usedCols.delete(col);
+      usedColors.delete(color);
+    }
+  }
+
+  backtrack(0);
+  return count;
+}
+
+// ============================================================
+// HUMAN-LIKE SOLVER (with rich difficulty profile)
+// ============================================================
+function solvePuzzle(N, colorBoard) {
+  const possible = Array.from({ length: N }, () => new Array(N).fill(true));
+  const found = Array.from({ length: N }, () => new Array(N).fill(false));
+  let cowsFound = 0;
+
+  // Difficulty profile — tracks what each "cow found" step required
+  const stepTechs = []; // e.g. [1, 1, 2, 1, 3] = highest tech needed to find each cow
+  let techFloor = 1; // ratchets up when T2/T3 eliminates; resets on cow placed
+
+  // Build region map
+  const regions = Array.from({ length: N }, () => []);
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++)
+      regions[colorBoard[r][c]].push([r, c]);
+
+  // Check for single-cell regions (free starts)
+  const hasFreeStart = regions.some(reg => reg.length === 1);
+
+  function eliminate(r, c) {
+    if (!possible[r][c] || found[r][c]) return false;
+    possible[r][c] = false;
+    return true;
+  }
+
+  function placeCow(r, c) {
+    if (found[r][c]) return false;
+    found[r][c] = true;
+    possible[r][c] = true;
+    cowsFound++;
+    stepTechs.push(techFloor);
+    techFloor = 1; // reset after placing a cow
+    for (let cc = 0; cc < N; cc++) if (cc !== c) eliminate(r, cc);
+    for (let rr = 0; rr < N; rr++) if (rr !== r) eliminate(rr, c);
+    const color = colorBoard[r][c];
+    for (const [rr, cc] of regions[color]) if (rr !== r || cc !== c) eliminate(rr, cc);
+    for (let dr = -1; dr <= 1; dr++)
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < N && nc >= 0 && nc < N) eliminate(nr, nc);
+      }
+    return true;
+  }
+
+  function isCandidate(r, c) { return possible[r][c] && !found[r][c]; }
+
+  function applyT1() {
+    let changed = false;
+    for (let r = 0; r < N; r++) {
+      if (found[r].some(f => f)) continue;
+      const cands = [];
+      for (let c = 0; c < N; c++) if (isCandidate(r, c)) cands.push(c);
+      if (cands.length === 0) return 'contradiction';
+      if (cands.length === 1) { placeCow(r, cands[0]); changed = true; }
+    }
+    for (let c = 0; c < N; c++) {
+      let hf = false;
+      for (let r = 0; r < N; r++) if (found[r][c]) { hf = true; break; }
+      if (hf) continue;
+      const cands = [];
+      for (let r = 0; r < N; r++) if (isCandidate(r, c)) cands.push(r);
+      if (cands.length === 0) return 'contradiction';
+      if (cands.length === 1) { placeCow(cands[0], c); changed = true; }
+    }
+    for (let color = 0; color < N; color++) {
+      let hf = false;
+      for (const [r, c] of regions[color]) if (found[r][c]) { hf = true; break; }
+      if (hf) continue;
+      const cands = regions[color].filter(([r, c]) => isCandidate(r, c));
+      if (cands.length === 0) return 'contradiction';
+      if (cands.length === 1) { placeCow(cands[0][0], cands[0][1]); changed = true; }
+    }
+    return changed;
+  }
+
+  function applyT2() {
+    let changed = false;
+    for (let color = 0; color < N; color++) {
+      let hf = false;
+      for (const [r, c] of regions[color]) if (found[r][c]) { hf = true; break; }
+      if (hf) continue;
+      const cands = regions[color].filter(([r, c]) => isCandidate(r, c));
+      if (cands.length <= 1) continue;
+      const rows = new Set(cands.map(([r]) => r));
+      if (rows.size === 1) {
+        const row = cands[0][0];
+        for (let cc = 0; cc < N; cc++)
+          if (colorBoard[row][cc] !== color && isCandidate(row, cc)) { eliminate(row, cc); changed = true; }
+      }
+      const cols = new Set(cands.map(([, c]) => c));
+      if (cols.size === 1) {
+        const col = cands[0][1];
+        for (let rr = 0; rr < N; rr++)
+          if (colorBoard[rr][col] !== color && isCandidate(rr, col)) { eliminate(rr, col); changed = true; }
+      }
+    }
+    // Reverse: row/col → region
+    for (let r = 0; r < N; r++) {
+      if (found[r].some(f => f)) continue;
+      const cands = [];
+      for (let c = 0; c < N; c++) if (isCandidate(r, c)) cands.push(c);
+      const groups = {};
+      for (const c of cands) { const k = colorBoard[r][c]; (groups[k] = groups[k] || []).push(c); }
+      for (const [ks, _] of Object.entries(groups)) {
+        const k = +ks;
+        let hf = false;
+        for (const [rr, cc] of regions[k]) if (found[rr][cc]) { hf = true; break; }
+        if (hf) continue;
+        if (regions[k].filter(([rr, cc]) => isCandidate(rr, cc)).every(([rr]) => rr === r)) {
+          for (const c of cands) if (colorBoard[r][c] !== k && isCandidate(r, c)) { eliminate(r, c); changed = true; }
+        }
+      }
+    }
+    for (let c = 0; c < N; c++) {
+      let hf = false;
+      for (let r = 0; r < N; r++) if (found[r][c]) { hf = true; break; }
+      if (hf) continue;
+      const cands = [];
+      for (let r = 0; r < N; r++) if (isCandidate(r, c)) cands.push(r);
+      const groups = {};
+      for (const r of cands) { const k = colorBoard[r][c]; (groups[k] = groups[k] || []).push(r); }
+      for (const [ks, _] of Object.entries(groups)) {
+        const k = +ks;
+        let hf2 = false;
+        for (const [rr, cc] of regions[k]) if (found[rr][cc]) { hf2 = true; break; }
+        if (hf2) continue;
+        if (regions[k].filter(([rr, cc]) => isCandidate(rr, cc)).every(([, cc]) => cc === c)) {
+          for (const r of cands) if (colorBoard[r][c] !== k && isCandidate(r, c)) { eliminate(r, c); changed = true; }
+        }
+      }
+    }
+    if (changed) techFloor = Math.max(techFloor, 2);
+    return changed;
+  }
+
+  function applyT3() {
+    for (let r = 0; r < N; r++)
+      for (let c = 0; c < N; c++) {
+        if (!isCandidate(r, c)) continue;
+        const sp = possible.map(row => [...row]);
+        const sf = found.map(row => [...row]);
+        const sc = cowsFound;
+        const st = stepTechs.length;
+        const stf = techFloor;
+        placeCow(r, c);
+        let contra = false, prog = true;
+        while (prog) {
+          prog = false;
+          const r1 = applyT1();
+          if (r1 === 'contradiction') { contra = true; break; }
+          if (r1) { prog = true; continue; }
+          const r2 = applyT2();
+          if (r2) { prog = true; continue; }
+        }
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { possible[i][j] = sp[i][j]; found[i][j] = sf[i][j]; }
+        cowsFound = sc;
+        stepTechs.length = st;
+        techFloor = stf;
+        if (contra) { eliminate(r, c); techFloor = Math.max(techFloor, 3); return true; }
+      }
+    return false;
+  }
+
+  // Main solve loop — T2/T3 only eliminate, then T1 finds cows
+  let progress = true;
+  while (progress && cowsFound < N) {
+    progress = false;
+    const r1 = applyT1();
+    if (r1 === 'contradiction') return { solved: false };
+    if (r1) { progress = true; continue; }
+    const r2 = applyT2();
+    if (r2) { progress = true; continue; }
+    const r3 = applyT3();
+    if (r3) { progress = true; continue; }
+  }
+
+  if (cowsFound !== N) return { solved: false };
+
+  // Build difficulty profile
+  const t1Steps = stepTechs.filter(t => t === 1).length;
+  const t2Steps = stepTechs.filter(t => t === 2).length;
+  const t3Steps = stepTechs.filter(t => t === 3).length;
+  const firstNonT1 = stepTechs.findIndex(t => t > 1); // -1 if all T1
+  // Longest T1 chain from start
+  let longestT1Start = 0;
+  for (let i = 0; i < stepTechs.length; i++) { if (stepTechs[i] === 1) longestT1Start++; else break; }
+
+  const profile = {
+    hasFreeStart,
+    totalSteps: N,
+    stepTechs: [...stepTechs],
+    t1Steps, t2Steps, t3Steps,
+    firstNonT1AtStep: firstNonT1 === -1 ? N : firstNonT1,
+    longestT1Start,
+  };
+
+  // Compute perceived difficulty from profile
+  let difficulty;
+  if (t2Steps === 0 && t3Steps === 0) {
+    difficulty = 'easy';              // Pure T1 domino chain
+  } else if (t3Steps === 0 && firstNonT1 >= Math.floor(N / 2)) {
+    difficulty = 'easy';              // T2 only appears late, most of puzzle is T1
+  } else if (t3Steps === 0) {
+    difficulty = 'medium';            // T2 needed, possibly early
+  } else if (t3Steps >= 1 && hasFreeStart && firstNonT1 >= 2) {
+    difficulty = 'hard';              // T3 needed but has approachable opening
+  } else {
+    difficulty = 'expert';            // T3 needed with no easy opening
+  }
+
+  return { solved: true, difficulty, profile };
+}
+
+// ============================================================
+// FULL PUZZLE GENERATION PIPELINE
+// ============================================================
+function generatePuzzle(N, targetDifficulty) {
+  let fallback = null;
+
+  for (let attempt = 0; attempt < MAX_GEN_ATTEMPTS; attempt++) {
+    const cows = generateCowPositions(N);
+    if (!cows) continue;
+
+    const colorBoard = growRegions(N, cows);
+    if (!colorBoard) continue;
+
+    const solCount = countSolutions(N, colorBoard);
+    if (solCount !== 1) continue;
+
+    const result = solvePuzzle(N, colorBoard);
+    if (!result.solved) continue; // Require solver-verified solvability
+
+    const puzzle = { N, colorBoard, cowPositions: cows, difficulty: result.difficulty, profile: result.profile };
+
+    if (!targetDifficulty) return puzzle;
+    if (result.difficulty === targetDifficulty) return puzzle;
+    if (!fallback) fallback = puzzle;
+  }
+
+  return fallback;
+}
+
+// ============================================================
+// AUDIO
+// ============================================================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+}
+function playTone(freq, duration, type = 'sine', vol = 0.15) {
+  try {
+    ensureAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {}
+}
+function sfxMark() { playTone(800, 0.08, 'square', 0.06); }
+function sfxUnmark() { playTone(600, 0.08, 'square', 0.05); }
+function sfxCowFound() {
+  playTone(523, 0.15, 'sine', 0.2);
+  setTimeout(() => playTone(659, 0.15, 'sine', 0.2), 100);
+  setTimeout(() => playTone(784, 0.25, 'sine', 0.2), 200);
+}
+function sfxError() { playTone(200, 0.3, 'sawtooth', 0.12); }
+function sfxWin() {
+  [523, 587, 659, 784, 880, 1047].forEach((f, i) => {
+    setTimeout(() => playTone(f, 0.2, 'sine', 0.15), i * 120);
+  });
+}
+function sfxLose() {
+  [400, 350, 300, 250].forEach((f, i) => {
+    setTimeout(() => playTone(f, 0.3, 'sawtooth', 0.1), i * 200);
+  });
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let currentPuzzle = null;
+let gameMode = 'select'; // 'select' or 'mark'
+let gameState = 'idle'; // 'idle', 'playing', 'success', 'fail'
+let errors = 0;
+let maxErrors = 3;
+let remainingCows = 0;
+let cellStates = []; // 'hidden', 'marked', 'revealed'
+let actionHistory = [];
+let currentModeType = 'campaign'; // 'campaign', 'free', 'survival'
+let campaignLevel = 1;
+let survivalRound = 0;
+let survivalTime = 0;
+let survivalTimer = null;
+
+// Difficulty curve: logic depth is primary, board size is secondary
+// easy    = pure T1 chain, has free start
+// medium  = needs T2 but no T3
+// hard    = needs T3 but has approachable opening
+// expert  = T3 needed with no easy opening
+function getCampaignConfig(level) {
+  const curve = [
+    // Phase 1: learn basic elimination on small boards
+    { N: 4, d: 'easy' },     // 1  pure T1
+    { N: 5, d: 'easy' },     // 2
+    { N: 5, d: 'easy' },     // 3
+    { N: 6, d: 'easy' },     // 4
+    { N: 7, d: 'easy' },     // 5  bigger board but still all T1 → feels easy
+    // Phase 2: introduce T2 on familiar sizes
+    { N: 5, d: 'medium' },   // 6  small board, first T2 moment
+    { N: 5, d: 'medium' },   // 7
+    { N: 6, d: 'medium' },   // 8
+    { N: 7, d: 'medium' },   // 9
+    { N: 8, d: 'easy' },     // 10 big board but easy → breather level
+    { N: 7, d: 'medium' },   // 11
+    { N: 8, d: 'medium' },   // 12
+    // Phase 3: introduce T3 on small boards first
+    { N: 5, d: 'hard' },     // 13 small board T3 → focused thinking
+    { N: 6, d: 'hard' },     // 14
+    { N: 6, d: 'hard' },     // 15
+    { N: 9, d: 'easy' },     // 16 big board breather
+    { N: 7, d: 'hard' },     // 17
+    { N: 7, d: 'hard' },     // 18
+    { N: 8, d: 'hard' },     // 19
+    // Phase 4: expert — no easy opening
+    { N: 5, d: 'expert' },   // 20 small board but brutal
+    { N: 6, d: 'expert' },   // 21
+    { N: 7, d: 'expert' },   // 22
+    { N: 8, d: 'hard' },     // 23
+    { N: 8, d: 'expert' },   // 24
+    { N: 9, d: 'hard' },     // 25
+    { N: 9, d: 'expert' },   // 26
+  ];
+  if (level <= curve.length) return curve[level - 1];
+  // Endless: cycle through hard/expert on big boards
+  const endless = [
+    { N: 7, d: 'expert' }, { N: 8, d: 'hard' },
+    { N: 9, d: 'hard' }, { N: 8, d: 'expert' }, { N: 9, d: 'expert' },
+  ];
+  return endless[(level - curve.length - 1) % endless.length];
+}
+
+// Backward-compat helper
+function getCampaignN(level) { return getCampaignConfig(level).N; }
+
+function loadProgress() {
+  try {
+    const data = JSON.parse(localStorage.getItem('cowpuzzle_save') || '{}');
+    campaignLevel = data.campaignLevel || 1;
+  } catch (e) { campaignLevel = 1; }
+}
+
+function saveProgress() {
+  localStorage.setItem('cowpuzzle_save', JSON.stringify({ campaignLevel }));
+}
+
+// ============================================================
+// UI FUNCTIONS
+// ============================================================
+function showMenu() {
+  document.getElementById('menu-screen').style.display = 'flex';
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('mode-screen').style.display = 'none';
+  document.getElementById('result-overlay').classList.remove('show');
+  showFeedbackPanel(false);
+  clearSurvivalTimer();
+  loadProgress();
+  document.getElementById('progress-info').textContent = `闯关进度: 第 ${campaignLevel} 关`;
+}
+
+function showModeScreen(mode) {
+  currentModeType = mode;
+  document.getElementById('menu-screen').style.display = 'none';
+  document.getElementById('mode-screen').style.display = 'flex';
+
+  const grid = document.getElementById('size-grid');
+  const title = document.getElementById('mode-title');
+  grid.innerHTML = '';
+
+  if (mode === 'campaign') {
+    title.textContent = '闯关模式';
+    const cfg = getCampaignConfig(campaignLevel);
+    const diffLabel = { easy: '入门', medium: '进阶', hard: '烧脑', expert: '地狱' }[cfg.d] || '';
+    const btn = document.createElement('button');
+    btn.className = 'menu-btn primary';
+    btn.style.width = '100%';
+    btn.style.gridColumn = '1 / -1';
+    btn.innerHTML = `第 ${campaignLevel} 关<br><span style="font-size:13px;opacity:0.7">${cfg.N}x${cfg.N} ${diffLabel}</span>`;
+    btn.onclick = () => startGame(cfg.N, cfg.d);
+    grid.appendChild(btn);
+    grid.style.gridTemplateColumns = '1fr';
+  } else if (mode === 'survival') {
+    title.textContent = '生存模式';
+    const btn = document.createElement('button');
+    btn.className = 'menu-btn secondary';
+    btn.style.width = '100%';
+    btn.style.gridColumn = '1 / -1';
+    btn.innerHTML = `开始挑战<br><span style="font-size:13px;opacity:0.7">从 4x4 开始，逐渐变大</span>`;
+    btn.onclick = () => startSurvival();
+    grid.appendChild(btn);
+    grid.style.gridTemplateColumns = '1fr';
+  } else {
+    title.textContent = '选择棋盘大小';
+    grid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    const labels = { 4: '入门', 5: '简单', 6: '中等', 7: '进阶', 8: '困难', 9: '专家' };
+    for (let n = 4; n <= 9; n++) {
+      const btn = document.createElement('button');
+      btn.className = 'size-btn';
+      btn.innerHTML = `${n}x${n}<div class="label">${labels[n]}</div>`;
+      btn.onclick = () => startGame(n);
+      grid.appendChild(btn);
+    }
+  }
+}
+
+async function startGame(N, targetDifficulty) {
+  document.getElementById('mode-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('generating').classList.add('show');
+
+  // Generate puzzle in chunks to avoid freezing the UI
+  const puzzle = await new Promise(resolve => {
+    setTimeout(() => resolve(generatePuzzle(N, targetDifficulty)), 50);
+  });
+  document.getElementById('generating').classList.remove('show');
+
+  if (!puzzle) {
+    alert('关卡生成失败，请重试');
+    showMenu();
+    return;
+  }
+
+  currentPuzzle = puzzle;
+  errors = 0;
+  maxErrors = currentModeType === 'survival' ? 0 : 3;
+  remainingCows = N;
+  gameState = 'playing';
+  gameMode = 'select';
+  actionHistory = [];
+  cellStates = Array.from({ length: N }, () => new Array(N).fill('hidden'));
+  initLog();
+
+  renderGame();
+  document.getElementById('game-screen').style.display = 'flex';
+  showFeedbackPanel(true);
+  setupBoardInteraction();
+}
+
+function startSurvival() {
+  survivalRound = 0;
+  survivalTime = 60;
+  startSurvivalRound();
+}
+
+function startSurvivalRound() {
+  const N = Math.min(4 + survivalRound, 9);
+  currentModeType = 'survival';
+  startGame(N).then(() => {
+    startSurvivalTimer();
+  });
+}
+
+function startSurvivalTimer() {
+  clearSurvivalTimer();
+  updateTimerDisplay();
+  survivalTimer = setInterval(() => {
+    survivalTime--;
+    updateTimerDisplay();
+    if (survivalTime <= 0) {
+      clearSurvivalTimer();
+      endGame(false);
+    }
+  }, 1000);
+}
+
+function clearSurvivalTimer() {
+  if (survivalTimer) { clearInterval(survivalTimer); survivalTimer = null; }
+}
+
+function updateTimerDisplay() {
+  const badge = document.getElementById('level-badge');
+  if (currentModeType === 'survival') {
+    badge.textContent = `生存 R${survivalRound + 1} | ${survivalTime}s`;
+  }
+}
+
+function renderGame() {
+  const { N, colorBoard } = currentPuzzle;
+
+  // Level badge
+  const badge = document.getElementById('level-badge');
+  if (currentModeType === 'campaign') {
+    const dl = { easy: '入门', medium: '进阶', hard: '烧脑', expert: '地狱' }[currentPuzzle.difficulty] || '';
+    badge.textContent = `第 ${campaignLevel} 关 · ${dl}`;
+  } else if (currentModeType === 'survival') {
+    badge.textContent = `生存 R${survivalRound + 1}`;
+  } else {
+    badge.textContent = `${N}x${N} 自由`;
+  }
+
+  // Remaining cows
+  document.getElementById('remaining-cows').textContent = remainingCows;
+
+  // Hearts
+  const heartsEl = document.getElementById('hearts');
+  heartsEl.innerHTML = '';
+  if (currentModeType === 'survival') {
+    const tag = document.createElement('span');
+    tag.style.cssText = 'font-size:12px;color:#E57373;padding:4px 10px;background:rgba(229,115,115,0.15);border-radius:10px;';
+    tag.textContent = '0容错';
+    heartsEl.appendChild(tag);
+  } else {
+    for (let i = 0; i < maxErrors; i++) {
+      const h = document.createElement('span');
+      h.className = 'heart' + (i < maxErrors - errors ? '' : ' lost');
+      h.textContent = '\u2764';
+      heartsEl.appendChild(h);
+    }
+  }
+
+  // Board
+  const boardEl = document.getElementById('board');
+  const containerWidth = Math.min(window.innerWidth - 24, 480);
+  const cellSize = Math.floor((containerWidth - 6 - (N - 1) * 2) / N);
+
+  boardEl.style.gridTemplateColumns = `repeat(${N}, ${cellSize}px)`;
+  boardEl.style.gridTemplateRows = `repeat(${N}, ${cellSize}px)`;
+  boardEl.innerHTML = '';
+
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      const colorIdx = colorBoard[r][c];
+      cell.style.backgroundColor = REGION_COLORS[colorIdx % REGION_COLORS.length];
+      cell.style.fontSize = `${Math.max(cellSize * 0.4, 14)}px`;
+
+      // Region borders between different colors
+      const borderColor = 'rgba(0,0,0,0.15)';
+      const borderWidth = '1.5px';
+      if (r === 0 || colorBoard[r - 1][c] !== colorIdx) {
+        cell.style.borderTop = `${borderWidth} solid ${borderColor}`;
+      }
+      if (r === N - 1 || colorBoard[r + 1]?.[c] !== colorIdx) {
+        cell.style.borderBottom = `${borderWidth} solid ${borderColor}`;
+      }
+      if (c === 0 || colorBoard[r][c - 1] !== colorIdx) {
+        cell.style.borderLeft = `${borderWidth} solid ${borderColor}`;
+      }
+      if (c === N - 1 || colorBoard[r][c + 1] !== colorIdx) {
+        cell.style.borderRight = `${borderWidth} solid ${borderColor}`;
+      }
+
+      // Apply cell state
+      if (cellStates[r][c] === 'marked') cell.classList.add('marked');
+      if (cellStates[r][c] === 'error-marked') cell.classList.add('error-marked');
+      if (cellStates[r][c] === 'revealed') cell.classList.add('revealed-cow');
+
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+// ===== Interaction: single-click/drag = mark, double-click = find cow =====
+let isDragging = false;
+let dragDidMove = false;
+let dragMarkedCells = [];
+let dragAction = 'mark'; // 'mark' or 'unmark', decided by first cell
+let pendingClickRC = null;
+let pendingClickTimer = null;
+let startCell = null;
+const DOUBLE_CLICK_MS = 200;
+
+let boardListenersAttached = false;
+function setupBoardInteraction() {
+  if (boardListenersAttached) return;
+  boardListenersAttached = true;
+  const newBoard = document.getElementById('board');
+
+  // --- Pointer events for drag marking ---
+  newBoard.addEventListener('pointerdown', (e) => {
+    if (gameState !== 'playing') return;
+    const cell = e.target.closest('.cell');
+    if (!cell) return;
+    e.preventDefault();
+    isDragging = true;
+    dragDidMove = false;
+    dragMarkedCells = [];
+    startCell = cell;
+    // Decide drag direction from first cell: marked -> unmark, hidden -> mark
+    const sr = +cell.dataset.row, sc = +cell.dataset.col;
+    dragAction = (cellStates[sr][sc] === 'marked') ? 'unmark' : 'mark';
+    newBoard.setPointerCapture(e.pointerId);
+  });
+
+  newBoard.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = el?.closest?.('.cell');
+    if (!cell) return;
+
+    // Did the pointer move to a different cell?
+    if (cell !== startCell) {
+      // Start drag mode: mark the start cell if not yet marked in this drag
+      if (!dragDidMove) {
+        dragDidMove = true;
+        // Cancel any pending click timer — this is a drag, not a click
+        if (pendingClickTimer) { clearTimeout(pendingClickTimer); pendingClickTimer = null; pendingClickRC = null; }
+        handleDragMark(startCell);
+      }
+      handleDragMark(cell);
+    }
+  });
+
+  newBoard.addEventListener('pointerup', (e) => {
+    if (!isDragging) { isDragging = false; return; }
+    isDragging = false;
+
+    if (!dragDidMove && startCell) {
+      const r = +startCell.dataset.row, c = +startCell.dataset.col;
+      const cellKey = r + ',' + c;
+
+      if (pendingClickTimer && pendingClickRC === cellKey) {
+        // Second click on same cell within timeout = double-click → find cow
+        clearTimeout(pendingClickTimer);
+        pendingClickTimer = null;
+        pendingClickRC = null;
+        onSelectCow(r, c);
+      } else {
+        // First click: delay briefly, then mark
+        if (pendingClickTimer) { clearTimeout(pendingClickTimer); pendingClickTimer = null; }
+        pendingClickRC = cellKey;
+        const savedR = r, savedC = c;
+        pendingClickTimer = setTimeout(() => {
+          pendingClickTimer = null;
+          pendingClickRC = null;
+          toggleMark(savedR, savedC);
+        }, DOUBLE_CLICK_MS);
+      }
+    }
+
+    dragMarkedCells = [];
+    startCell = null;
+  });
+
+  newBoard.addEventListener('pointercancel', () => {
+    isDragging = false;
+    dragMarkedCells = [];
+    startCell = null;
+  });
+
+  // Prevent context menu on long-press (mobile)
+  newBoard.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Prevent default touch behavior
+  newBoard.addEventListener('touchstart', (e) => { if (e.target.closest('.cell')) e.preventDefault(); }, { passive: false });
+}
+
+
+function handleDragMark(cell) {
+  const key = cell.dataset.row + ',' + cell.dataset.col;
+  if (dragMarkedCells.includes(key)) return;
+  dragMarkedCells.push(key);
+  if (gameState !== 'playing') return;
+  const r = +cell.dataset.row, c = +cell.dataset.col;
+  const state = cellStates[r][c];
+  if (state === 'revealed' || state === 'error-marked') return;
+  if (dragAction === 'mark' && state === 'hidden') {
+    cellStates[r][c] = 'marked';
+    actionHistory.push({ type: 'mark', r, c });
+    logAction('drag-mark', { r, c });
+    sfxMark();
+    updateCell(r, c);
+  } else if (dragAction === 'unmark' && state === 'marked') {
+    cellStates[r][c] = 'hidden';
+    actionHistory.push({ type: 'unmark', r, c });
+    logAction('drag-unmark', { r, c });
+    sfxUnmark();
+    updateCell(r, c);
+  }
+}
+
+function toggleMark(r, c) {
+  if (gameState !== 'playing') return;
+  const state = cellStates[r][c];
+  if (state === 'revealed' || state === 'error-marked') return;
+  if (state === 'marked') {
+    cellStates[r][c] = 'hidden';
+    actionHistory.push({ type: 'unmark', r, c });
+    logAction('unmark', { r, c });
+    sfxUnmark();
+  } else {
+    cellStates[r][c] = 'marked';
+    actionHistory.push({ type: 'mark', r, c });
+    logAction('mark', { r, c });
+    sfxMark();
+  }
+  updateCell(r, c);
+}
+
+function onSelectCow(r, c) {
+  if (gameState !== 'playing') return;
+  const state = cellStates[r][c];
+  if (state === 'revealed' || state === 'error-marked') return;
+
+  // If cell was marked, unmark it first (player double-clicked a marked cell = wants to try it)
+  if (state === 'marked') {
+    cellStates[r][c] = 'hidden';
+    updateCell(r, c);
+  }
+
+  const hasCow = currentPuzzle.cowPositions.some(p => p.row === r && p.col === c);
+
+  if (hasCow) {
+    cellStates[r][c] = 'revealed';
+    remainingCows--;
+    actionHistory.push({ type: 'found', r, c });
+    logAction('found', { r, c, remaining: remainingCows });
+    sfxCowFound();
+    updateCell(r, c);
+    document.getElementById('remaining-cows').textContent = remainingCows;
+
+    if (currentModeType === 'survival') {
+      survivalTime += 5;
+      updateTimerDisplay();
+    }
+    if (remainingCows === 0) {
+      endGame(true);
+    }
+  } else {
+    // Wrong guess: mark as confirmed-empty with red X
+    errors++;
+    cellStates[r][c] = 'error-marked';
+    actionHistory.push({ type: 'error', r, c });
+    logAction('error', { r, c, errorsNow: errors });
+    sfxError();
+    updateCell(r, c);
+    renderHearts();
+    if (currentModeType === 'survival' || errors >= maxErrors) {
+      endGame(false);
+    }
+  }
+}
+
+function autoEliminate(row, col) {
+  const { N, colorBoard } = currentPuzzle;
+  const toMark = [];
+
+  // 8-neighbors
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = row + dr, nc = col + dc;
+      if (nr >= 0 && nr < N && nc >= 0 && nc < N) toMark.push([nr, nc]);
+    }
+  }
+  // Same row
+  for (let c = 0; c < N; c++) if (c !== col) toMark.push([row, c]);
+  // Same col
+  for (let r = 0; r < N; r++) if (r !== row) toMark.push([r, col]);
+  // Same color
+  const color = colorBoard[row][col];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (colorBoard[r][c] === color && !(r === row && c === col)) toMark.push([r, c]);
+    }
+  }
+
+  // Apply marks with staggered animation
+  const unique = new Set(toMark.map(([r, c]) => `${r},${c}`));
+  let delay = 0;
+  for (const key of unique) {
+    const [r, c] = key.split(',').map(Number);
+    if (cellStates[r][c] === 'hidden') {
+      setTimeout(() => {
+        if (cellStates[r][c] === 'hidden') {
+          cellStates[r][c] = 'marked';
+          const el = getCellEl(r, c);
+          if (el) {
+            el.classList.add('marked', 'auto-marked');
+          }
+        }
+      }, delay);
+      delay += 30;
+    }
+  }
+}
+
+function getCellEl(r, c) {
+  return document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+}
+
+function updateCell(r, c) {
+  const el = getCellEl(r, c);
+  if (!el) return;
+  el.classList.remove('marked', 'revealed-cow', 'auto-marked', 'error-marked');
+  if (cellStates[r][c] === 'marked') el.classList.add('marked');
+  if (cellStates[r][c] === 'error-marked') el.classList.add('error-marked');
+  if (cellStates[r][c] === 'revealed') el.classList.add('revealed-cow');
+}
+
+function renderHearts() {
+  const heartsEl = document.getElementById('hearts');
+  const hearts = heartsEl.querySelectorAll('.heart');
+  hearts.forEach((h, i) => {
+    h.classList.toggle('lost', i >= maxErrors - errors);
+  });
+}
+
+// setMode removed: interaction is now single-click=mark, double-click=find cow
+
+function undoLastAction() {
+  if (actionHistory.length === 0 || gameState !== 'playing') return;
+  const last = actionHistory.pop();
+  if (last.type === 'mark') {
+    cellStates[last.r][last.c] = 'hidden';
+    updateCell(last.r, last.c);
+  } else if (last.type === 'unmark') {
+    cellStates[last.r][last.c] = 'marked';
+    updateCell(last.r, last.c);
+  }
+  // Can't undo 'found' or 'error'
+}
+
+function endGame(success) {
+  gameState = success ? 'success' : 'fail';
+  logAction(success ? 'win' : 'lose', {});
+  clearSurvivalTimer();
+
+  // Reveal all cows on failure
+  if (!success) {
+    sfxLose();
+    currentPuzzle.cowPositions.forEach(p => {
+      if (cellStates[p.row][p.col] !== 'revealed') {
+        cellStates[p.row][p.col] = 'revealed';
+        updateCell(p.row, p.col);
+      }
+    });
+  } else {
+    sfxWin();
+  }
+
+  setTimeout(() => showResult(success), success ? 400 : 800);
+}
+
+function showResult(success) {
+  const overlay = document.getElementById('result-overlay');
+  const icon = document.getElementById('result-icon');
+  const title = document.getElementById('result-title');
+  const detail = document.getElementById('result-detail');
+  const btn = document.getElementById('result-btn');
+
+  if (success) {
+    icon.textContent = '\uD83C\uDF89';
+    title.textContent = '恭喜过关!';
+    title.style.color = '#81C784';
+
+    if (currentModeType === 'campaign') {
+      campaignLevel++;
+      saveProgress();
+      const nextCfg = getCampaignConfig(campaignLevel);
+      const diffLabel = { easy: '入门', medium: '进阶', hard: '烧脑', expert: '地狱' }[nextCfg.d] || '';
+      detail.textContent = `下一关: 第 ${campaignLevel} 关 (${nextCfg.N}x${nextCfg.N} ${diffLabel})`;
+      btn.textContent = '下一关';
+      btn.onclick = () => {
+        overlay.classList.remove('show');
+        showModeScreen('campaign');
+      };
+    } else if (currentModeType === 'survival') {
+      survivalRound++;
+      survivalTime += 15;
+      const nextN = Math.min(4 + survivalRound, 9);
+      detail.textContent = `+15秒! 下一轮: ${nextN}x${nextN} | 剩余: ${survivalTime}s`;
+      btn.textContent = '继续挑战';
+      btn.onclick = () => {
+        overlay.classList.remove('show');
+        startSurvivalRound();
+      };
+    } else {
+      detail.textContent = `难度: ${currentPuzzle.difficulty || '未知'}`;
+      btn.textContent = '再来一局';
+      btn.onclick = () => {
+        overlay.classList.remove('show');
+        startGame(currentPuzzle.N);
+      };
+    }
+  } else {
+    icon.textContent = '\uD83D\uDE22';
+    title.textContent = '挑战失败';
+    title.style.color = '#E57373';
+
+    if (currentModeType === 'survival') {
+      detail.textContent = `到达第 ${survivalRound + 1} 轮`;
+    } else {
+      detail.textContent = '再接再厉!';
+    }
+    btn.textContent = '重新挑战';
+    btn.onclick = () => {
+      overlay.classList.remove('show');
+      if (currentModeType === 'campaign') {
+        showModeScreen('campaign');
+      } else if (currentModeType === 'survival') {
+        showModeScreen('survival');
+      } else {
+        startGame(currentPuzzle.N);
+      }
+    };
+  }
+
+  overlay.classList.add('show');
+}
+
+function confirmExit() {
+  if (gameState === 'playing') {
+    if (!confirm('确定要退出当前关卡吗？')) return;
+  }
+  clearSurvivalTimer();
+  document.getElementById('game-screen').style.display = 'none';
+  showMenu();
+}
+
+// ============================================================
+// RESIZE HANDLER
+// ============================================================
+window.addEventListener('resize', () => {
+  if (gameState === 'playing' || gameState === 'success' || gameState === 'fail') {
+    renderGame();
+  }
+});
+
+// ============================================================
+// RULES
+// ============================================================
+function showRules() {
+  document.getElementById('rules-overlay').classList.add('show');
+}
+function hideRules() {
+  document.getElementById('rules-overlay').classList.remove('show');
+}
+
+// ============================================================
+// GAME LOG & FEEDBACK
+// ============================================================
+let gameLog = [];
+let gameStartTime = 0;
+let playerFeedback = null;
+
+function logAction(type, data) {
+  const t = Date.now() - gameStartTime;
+  const prev = gameLog.length > 0 ? gameLog[gameLog.length - 1] : null;
+  const gap = prev ? t - prev.t : 0;
+  gameLog.push({ t, gap, type, ...data });
+}
+
+function initLog() {
+  gameLog = [];
+  gameStartTime = Date.now();
+  playerFeedback = null;
+  // Reset feedback button highlights
+  document.querySelectorAll('.fb-btn').forEach(b => b.classList.remove('active'));
+}
+
+function setFeedback(level) {
+  playerFeedback = level;
+  document.querySelectorAll('.fb-btn.fb-easy,.fb-btn.fb-ok,.fb-btn.fb-hard').forEach(b => b.classList.remove('active'));
+  const cls = { easy: 'fb-easy', ok: 'fb-ok', hard: 'fb-hard' }[level];
+  document.querySelector(`.fb-btn.${cls}`)?.classList.add('active');
+}
+
+function showFeedbackPanel(show) {
+  document.getElementById('feedback-panel').classList.toggle('show', show);
+}
+
+function buildBoardASCII() {
+  if (!currentPuzzle) return '';
+  const { N, colorBoard, cowPositions } = currentPuzzle;
+  const cowSet = new Set(cowPositions.map(p => p.row + ',' + p.col));
+  let s = '';
+  // Column headers
+  s += '   ';
+  for (let c = 0; c < N; c++) s += c + ' ';
+  s += '\n';
+  for (let r = 0; r < N; r++) {
+    s += (r + '').padStart(2) + ' ';
+    for (let c = 0; c < N; c++) {
+      const color = colorBoard[r][c].toString(16).toUpperCase();
+      const isCow = cowSet.has(r + ',' + c);
+      s += (isCow ? '*' : color) + ' ';
+    }
+    s += '\n';
+  }
+  return s;
+}
+
+function getRegionSizes() {
+  if (!currentPuzzle) return [];
+  const { N, colorBoard } = currentPuzzle;
+  const counts = {};
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) {
+      const k = colorBoard[r][c];
+      counts[k] = (counts[k] || 0) + 1;
+    }
+  return Object.values(counts).sort((a, b) => a - b);
+}
+
+function analyzeStuckPoints() {
+  // Find actions with long gaps (hesitation > 5s)
+  const stuck = [];
+  for (let i = 0; i < gameLog.length; i++) {
+    const entry = gameLog[i];
+    if (entry.gap >= 5000) {
+      // Snapshot board state at this moment: count marked, revealed, hidden
+      const before = gameLog.slice(0, i);
+      let revealed = 0, marked = 0, errMarked = 0;
+      // Reconstruct from actions
+      const state = {};
+      for (const a of before) {
+        if (a.type === 'mark') state[a.r + ',' + a.c] = 'marked';
+        if (a.type === 'unmark') state[a.r + ',' + a.c] = 'hidden';
+        if (a.type === 'found') state[a.r + ',' + a.c] = 'revealed';
+        if (a.type === 'error') state[a.r + ',' + a.c] = 'error-marked';
+      }
+      for (const v of Object.values(state)) {
+        if (v === 'revealed') revealed++;
+        if (v === 'marked') marked++;
+        if (v === 'error-marked') errMarked++;
+      }
+      stuck.push({
+        atAction: i,
+        pauseSec: (entry.gap / 1000).toFixed(1),
+        thenDid: entry.type + (entry.r !== undefined ? ` (${entry.r},${entry.c})` : ''),
+        boardState: `${revealed} found, ${marked} marked, ${errMarked} errors`
+      });
+    }
+  }
+  return stuck;
+}
+
+function exportLog() {
+  if (!currentPuzzle) { alert('没有可导出的数据'); return; }
+  const { N, colorBoard, cowPositions, difficulty } = currentPuzzle;
+  const totalTime = gameLog.length > 0 ? ((gameLog[gameLog.length - 1].t) / 1000).toFixed(1) : '0';
+  const regionSizes = getRegionSizes();
+  const stuckPoints = analyzeStuckPoints();
+
+  // Count action types
+  const counts = {};
+  for (const a of gameLog) counts[a.type] = (counts[a.type] || 0) + 1;
+
+  // Build action timeline
+  const timeline = gameLog.map((a, i) => {
+    let desc = '';
+    if (a.type === 'mark') desc = `标记 (${a.r},${a.c})`;
+    else if (a.type === 'unmark') desc = `取消 (${a.r},${a.c})`;
+    else if (a.type === 'found') desc = `找到牛 (${a.r},${a.c})`;
+    else if (a.type === 'error') desc = `找错! (${a.r},${a.c})`;
+    else if (a.type === 'drag-mark') desc = `拖动标记 (${a.r},${a.c})`;
+    else if (a.type === 'drag-unmark') desc = `拖动取消 (${a.r},${a.c})`;
+    else desc = a.type;
+    const pause = a.gap >= 2000 ? ` [停顿${(a.gap/1000).toFixed(1)}s]` : '';
+    return `  ${(a.t/1000).toFixed(1)}s${pause} ${desc}`;
+  }).join('\n');
+
+  const log = `===== 找小牛 游戏LOG =====
+日期: ${new Date().toLocaleString()}
+模式: ${currentModeType}${currentModeType === 'campaign' ? ' 第' + campaignLevel + '关' : ''}
+结果: ${gameState === 'success' ? '通关' : gameState === 'fail' ? '失败' : '进行中'}
+玩家评价: ${playerFeedback === 'easy' ? '简单' : playerFeedback === 'hard' ? '难' : playerFeedback === 'ok' ? '正常' : '未评价'}
+
+--- 关卡设计 ---
+棋盘: ${N}x${N}
+体感难度: ${difficulty}${currentPuzzle.profile ? ` (T1=${currentPuzzle.profile.t1Steps} T2=${currentPuzzle.profile.t2Steps} T3=${currentPuzzle.profile.t3Steps} 开局T1链=${currentPuzzle.profile.longestT1Start} 首次非T1在第${currentPuzzle.profile.firstNonT1AtStep}步 白送=${currentPuzzle.profile.hasFreeStart})` : ''}
+牛的位置: ${cowPositions.map(p => `(${p.row},${p.col})`).join(' ')}
+区域大小分布: [${regionSizes.join(', ')}]${regionSizes[0] === 1 ? ' (有单格白送区域)' : ' (无单格白送)'}
+棋盘布局 (*=牛, 0-F=颜色区域):
+${buildBoardASCII()}
+颜色区域详情:
+${(() => {
+  const regionCells = {};
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) {
+      const k = colorBoard[r][c];
+      if (!regionCells[k]) regionCells[k] = [];
+      regionCells[k].push(`(${r},${c})`);
+    }
+  return Object.entries(regionCells).map(([k, cells]) => {
+    const cowHere = cowPositions.find(p => cells.includes(`(${p.row},${p.col})`));
+    return `  区域${k}: ${cells.length}格 ${cells.join(' ')}${cowHere ? ' [牛在(' + cowHere.row + ',' + cowHere.col + ')]' : ''}`;
+  }).join('\n');
+})()}
+
+--- 玩家数据 ---
+总用时: ${totalTime}s
+操作次数: ${gameLog.length} (标记${counts.mark||0} 取消${counts.unmark||0} 找到${counts.found||0} 找错${counts.error||0})
+错误次数: ${errors}/${maxErrors}
+
+--- 卡住点 (停顿>=5s) ---
+${stuckPoints.length === 0 ? '  无明显卡顿' : stuckPoints.map(s =>
+  `  第${s.atAction}步前停顿${s.pauseSec}s, 当时${s.boardState}, 然后${s.thenDid}`
+).join('\n')}
+
+--- 操作时间线 ---
+${timeline || '  无操作'}
+===========================`;
+
+  // Copy to clipboard
+  navigator.clipboard.writeText(log).then(() => {
+    alert('LOG已复制到剪贴板，请粘贴给我分析');
+  }).catch(() => {
+    // Fallback: open in a prompt
+    const ta = document.createElement('textarea');
+    ta.value = log;
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999;font-size:11px;background:#111;color:#eee;padding:12px;';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.addEventListener('click', () => { document.body.removeChild(ta); });
+  });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+loadProgress();
+showMenu();
+</script>
+</body>
+</html>

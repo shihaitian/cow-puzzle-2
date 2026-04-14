@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>找小牛 - Cow Puzzle</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <div id="menu-screen">
+    <h1>找小牛</h1>
+    <div class="subtitle">Cow Puzzle</div>
+    <button class="menu-btn primary" onclick="showModeScreen('campaign')">闯关模式</button>
+    <button class="menu-btn secondary" onclick="showModeScreen('free')">自由模式</button>
+    <button class="menu-btn tertiary" onclick="showModeScreen('survival')">生存模式</button>
+    <button class="menu-btn" onclick="showRules()" style="width:240px;background:rgba(255,255,255,0.08);font-size:15px;margin-top:4px;">游戏规则</button>
+    <div class="level-info" id="progress-info"></div>
+  </div>
+
+  <div class="overlay" id="rules-overlay" style="text-align:left;overflow-y:auto;">
+    <div style="max-width:400px;width:100%;">
+      <h2 style="text-align:center;margin-bottom:16px;font-size:28px;">游戏规则</h2>
+      <div style="font-size:14px;line-height:1.8;color:#ccc;">
+        <p style="margin-bottom:12px;">在 N x N 的彩色棋盘中找到 N 头隐藏的小牛。</p>
+        <p style="font-weight:700;color:#fda085;margin-bottom:6px;">小牛的放置规则:</p>
+        <p>1. 每<b>行</b>恰好有 1 头小牛</p>
+        <p>2. 每<b>列</b>恰好有 1 头小牛</p>
+        <p>3. 每个<b>颜色区域</b>恰好有 1 头小牛</p>
+        <p style="margin-bottom:12px;">4. 任意两头小牛不能<b>相邻</b>(包括斜向)</p>
+        <p style="font-weight:700;color:#82B1FF;margin-bottom:6px;">操作方式:</p>
+        <p><b>单击 / 拖动:</b> 标记格子(打叉排除)</p>
+        <p><b>双击:</b> 确认找牛</p>
+        <p style="margin-bottom:12px;">找到牛后，同行/列/颜色/相邻格自动排除</p>
+        <p style="font-weight:700;color:#81C784;margin-bottom:6px;">提示:</p>
+        <p>先用标记排除不可能的格子，缩小范围后再找牛!</p>
+      </div>
+      <button class="menu-btn primary" style="width:100%;margin-top:20px;" onclick="hideRules()">知道了</button>
+    </div>
+  </div>
+
+  <div id="mode-screen">
+    <button class="back-btn" onclick="showMenu()" style="align-self:flex-start;font-size:16px;margin-bottom:10px;">&#8592; 返回</button>
+    <h2 id="mode-title">选择难度</h2>
+    <div class="size-grid" id="size-grid"></div>
+  </div>
+
+  <div id="game-screen">
+    <div class="top-bar">
+      <div class="left">
+        <button class="back-btn" onclick="confirmExit()">&#8592;</button>
+        <div class="level-badge" id="level-badge">第 1 关</div>
+        <div class="cow-count">剩余: <span id="remaining-cows">0</span></div>
+      </div>
+      <div class="right" id="hearts"></div>
+    </div>
+    <div class="board-container">
+      <div class="board" id="board"></div>
+    </div>
+    <div class="bottom-bar">
+      <div style="font-size:13px;color:#666;">单击/拖动=标记 | 双击=找牛</div>
+      <button class="action-btn" onclick="doUndo()" title="撤销">&#8634;</button>
+      <button class="action-btn" onclick="showRules()" title="规则">?</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="result-overlay">
+    <div class="success-icon" id="result-icon"></div>
+    <h2 id="result-title"></h2>
+    <div class="detail" id="result-detail"></div>
+    <button class="menu-btn primary" id="result-btn" style="margin-top:16px;"></button>
+    <button class="menu-btn" id="result-btn2" style="margin-top:4px;background:rgba(255,255,255,0.1);font-size:15px;" onclick="showMenu()">返回主菜单</button>
+  </div>
+
+  <div id="generating">
+    <div class="spinner"></div>
+    <div style="color:#888;">正在加载关卡...</div>
+  </div>
+
+</div>
+
+<script type="module">
+  import { loadProgress } from './js/game.js';
+  import { showMenu } from './js/ui.js';
+  loadProgress();
+  showMenu();
+</script>
+</body>
+</html>
