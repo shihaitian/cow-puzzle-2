@@ -113,3 +113,33 @@ export function generatePuzzle(N, targetDifficulty, fallbacks) {
   }
   return fallbackMatch || anyValid;
 }
+
+// Generate a puzzle matching a target score range.
+// Returns the puzzle whose score is closest to targetScore within [minScore, maxScore].
+export function generatePuzzleByScore(N, targetScore, tolerance) {
+  const minScore = targetScore * (1 - (tolerance || 0.25));
+  const maxScore = targetScore * (1 + (tolerance || 0.25));
+  let bestPuzzle = null;
+  let bestDist = Infinity;
+  let anyValid = null;
+
+  for (let attempt = 0; attempt < MAX_GEN_ATTEMPTS; attempt++) {
+    const cows = generateCowPositions(N);
+    if (!cows) continue;
+    const colorBoard = growRegions(N, cows);
+    if (!colorBoard) continue;
+    if (countSolutions(N, colorBoard) !== 1) continue;
+    const result = solvePuzzle(N, colorBoard);
+    if (!result.solved) continue;
+    const puzzle = { N, colorBoard, cowPositions: cows, difficulty: result.difficulty, profile: result.profile };
+    const score = result.profile.score;
+
+    if (!anyValid) anyValid = puzzle;
+    if (score >= minScore && score <= maxScore) {
+      const dist = Math.abs(score - targetScore);
+      if (dist < bestDist) { bestDist = dist; bestPuzzle = puzzle; }
+      if (dist < targetScore * 0.05) return bestPuzzle; // close enough, stop early
+    }
+  }
+  return bestPuzzle || anyValid;
+}

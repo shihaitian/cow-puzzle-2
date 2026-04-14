@@ -2,3 +2,5 @@ node_modules/
 .vercel/
 .claude/
 *.zip
+levels_500.json
+levels_pl100.json

@@ -240,6 +240,15 @@ export function solvePuzzle(N, colorBoard) {
   let longestT1Start = 0;
   for (let i = 0; i < stepTechs.length; i++) { if (stepTechs[i] === 1) longestT1Start++; else break; }
 
+  // Numeric difficulty score
+  const BOARD_W = [0, 0, 0, 0, 1.0, 1.3, 1.6, 2.0, 2.5, 3.0];
+  const TECH_W = [0, 1.0, 2.0, 3.5, 5.0, 7.5, 11.0];
+  const maxTech = Math.max(...stepTechs);
+  const trialSteps = t4Steps + t5Steps + t6Steps;
+  const trialMod = 1 + 0.15 * trialSteps;
+  const startMod = (hasFreeStart ? 0.85 : 1.0) * (1 - 0.03 * longestT1Start);
+  const score = Math.round(BOARD_W[N] * TECH_W[maxTech] * trialMod * startMod * 100) / 100;
+
   const profile = {
     hasFreeStart,
     totalSteps: N,
@@ -247,6 +256,7 @@ export function solvePuzzle(N, colorBoard) {
     t1Steps, t2Steps, t3Steps, t4Steps, t5Steps, t6Steps,
     firstNonT1AtStep: firstNonT1 === -1 ? N : firstNonT1,
     longestT1Start,
+    score,
   };
 
   let difficulty;

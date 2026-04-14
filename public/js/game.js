@@ -1,5 +1,5 @@
 import { sfxMark, sfxUnmark, sfxCowFound, sfxError, sfxWin, sfxLose } from './audio.js';
-import { createPlayerState, migrateFromV1 } from './campaign-engine.js';
+import { createPlayerState, migrateFromV1, migrateFromV2 } from './campaign-engine.js';
 
 // Logger hook — debug.js injects a real logger; play version uses no-op
 let logger = () => {};
@@ -34,12 +34,13 @@ export function loadProgress() {
       return;
     }
     const data = JSON.parse(raw);
-    if (data.version === 2 && data.phase !== undefined) {
-      // v2 format — full adaptive state
+    if (data.version === 3) {
       state.playerState = data;
       state.campaignLevel = data.campaignLevel || 1;
+    } else if (data.version === 2) {
+      state.playerState = migrateFromV2(data);
+      state.campaignLevel = data.campaignLevel || 1;
     } else {
-      // v1 format — migrate
       const oldLevel = data.campaignLevel || 1;
       state.playerState = migrateFromV1(oldLevel);
       state.campaignLevel = oldLevel;
