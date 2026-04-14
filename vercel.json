@@ -1,9 +1,5 @@
 {
-  "buildCommand": null,
-  "outputDirectory": "public",
-  "functions": {
-    "api/*.js": {
-      "runtime": "@vercel/node@3"
-    }
-  }
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public"
 }
