@@ -1,5 +1,5 @@
 import { DIFF_LABELS } from './constants.js';
-import { fetchPuzzle, fetchPuzzleByScore, prefetchPuzzle, prefetchPuzzleByScore, getPrefetched } from './api.js';
+import { fetchPuzzle, fetchPuzzleByScore, fetchPuzzleHybrid, prefetchPuzzle, prefetchPuzzleByScore, getPrefetched } from './api.js';
 import { state, loadProgress, saveProgress, initGameState, undoLastAction, buildLevelResult } from './game.js';
 import { renderBoard, renderHearts, revealAllCows, updateCell } from './board.js';
 import { setupBoardInteraction, setGameOverCallback } from './interaction.js';
@@ -99,19 +99,18 @@ export async function showModeScreen(mode) {
 }
 
 async function startCampaignLevel(cfg) {
-  // cfg comes from computeNextLevel: { N, targetScore, phaseName, phaseLabel, isRest, difficultyHint }
+  // cfg: { N, targetScore, mode, difficulty, phaseName, phaseLabel, isRest, difficultyHint }
   state._currentCampaignCfg = cfg;
-  await startGameByScore(cfg.N, cfg.targetScore);
-}
 
-async function startGameByScore(N, targetScore) {
   document.getElementById('mode-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'none';
   document.getElementById('generating').classList.add('show');
 
   let puzzle = await getPrefetched();
-  if (!puzzle || puzzle.N !== N) {
-    try { puzzle = await fetchPuzzleByScore(N, targetScore); } catch (e) { puzzle = null; }
+  if (!puzzle || puzzle.N !== cfg.N) {
+    try {
+      puzzle = await fetchCampaignPuzzle(cfg);
+    } catch (e) { puzzle = null; }
   }
 
   document.getElementById('generating').classList.remove('show');
@@ -136,6 +135,20 @@ async function startGameByScore(N, targetScore) {
   prefetchNext();
 
   if (window.__onGameStart) window.__onGameStart();
+}
+
+// Dispatch to the right generation API based on campaign engine's mode
+async function fetchCampaignPuzzle(cfg) {
+  switch (cfg.mode) {
+    case 'label':
+      return fetchPuzzle(cfg.N, cfg.difficulty, getFallbacks(cfg.difficulty));
+    case 'hybrid':
+      return fetchPuzzleHybrid(cfg.N, cfg.difficulty, cfg.targetScore);
+    case 'score':
+      return fetchPuzzleByScore(cfg.N, cfg.targetScore);
+    default:
+      return fetchPuzzle(cfg.N, cfg.difficulty, getFallbacks(cfg.difficulty));
+  }
 }
 
 async function startGame(N, targetDifficulty, fallbacks) {
@@ -193,7 +206,15 @@ function prefetchNext() {
     };
     const nextState = updatePlayerState(state.playerState, speculativeResult);
     const nextCfg = computeNextLevel(nextState);
-    prefetchPuzzleByScore(nextCfg.N, nextCfg.targetScore);
+    // Prefetch using the same mode dispatch
+    if (nextCfg.mode === 'label') {
+      prefetchPuzzle(nextCfg.N, nextCfg.difficulty, getFallbacks(nextCfg.difficulty));
+    } else if (nextCfg.mode === 'hybrid') {
+      // For hybrid prefetch, use label matching (good enough for prefetch)
+      prefetchPuzzle(nextCfg.N, nextCfg.difficulty, getFallbacks(nextCfg.difficulty));
+    } else {
+      prefetchPuzzleByScore(nextCfg.N, nextCfg.targetScore);
+    }
   }
 }
 

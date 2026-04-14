@@ -18,7 +18,7 @@ const MAX_SCORE = 38;
 // Levels within each phase are generated dynamically from the score curve.
 const PHASES = [
   { name: '初识棋盘', proportion: 0.10, boards: [4,5,5,6,6,7],       techCeil: 'easy' },
-  { name: '行列法则', proportion: 0.12, boards: [5,5,6,6,7,7,8],     techCeil: 'medium' },
+  { name: '行列法则', proportion: 0.12, boards: [5,5,6,6,7,7,7],     techCeil: 'medium' },
   { name: '区域交互', proportion: 0.16, boards: [5,6,6,7,7,7,8,8],   techCeil: 'hard' },
   { name: '初试排除', proportion: 0.19, boards: [5,6,6,7,7,8,8,8,9], techCeil: 'hard+' },
   { name: '深入推理', proportion: 0.22, boards: [6,7,7,7,8,8,8,9,9], techCeil: 'expert' },
@@ -86,7 +86,7 @@ export function createPlayerState() {
   return {
     version: 3,
     campaignLevel: 1,
-    peakLevel: 200,          // default: difficulty peaks at level 200
+    peakLevel: 100,          // default: difficulty peaks at level 100 (~5 days at 20/day)
     history: [],             // last 40 level results
   };
 }
@@ -104,14 +104,38 @@ export function computeNextLevel(state) {
     ? `${phaseName} · ${phaseInfo.progress}/${phaseInfo.total}`
     : `无尽 · 第 ${campaignLevel} 关`;
 
+  // Determine matching mode:
+  // Phase 0-2: label matching (guarantees correct technique tier)
+  // Phase 3-5: hybrid (label + score refinement within tier)
+  // Endgame: pure score matching (continuous progression within nightmare)
+  let mode, diffLabel, restDiffLabel;
+  const pi = phaseInfo.phaseIndex;
+  if (pi <= 2) {
+    // Label matching for early phases
+    diffLabel = phaseInfo.phase.techCeil;
+    restDiffLabel = pi > 0 ? PHASES[pi - 1].techCeil : 'easy';
+    mode = 'label';
+  } else if (pi <= 5) {
+    // Hybrid for mid-late phases
+    diffLabel = phaseInfo.phase.techCeil;
+    restDiffLabel = PHASES[pi - 1].techCeil;
+    mode = 'hybrid';
+  } else {
+    // Pure score for endgame
+    diffLabel = null;
+    restDiffLabel = null;
+    mode = 'score';
+  }
+
   return {
     N,
     targetScore: Math.round(score * 100) / 100,
+    mode,
+    difficulty: isRest ? restDiffLabel : diffLabel,
     phaseName,
     phaseLabel,
     isRest,
-    // Also provide a difficulty label hint (for display before puzzle is generated)
-    difficultyHint: scoreToDiffLabel(score),
+    difficultyHint: isRest ? (restDiffLabel || scoreToDiffLabel(score)) : (diffLabel || scoreToDiffLabel(score)),
   };
 }
 

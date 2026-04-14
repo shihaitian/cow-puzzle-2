@@ -1,7 +1,7 @@
 import express from 'express';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { generatePuzzle, generatePuzzleByScore } from './puzzle.js';
+import { generatePuzzle, generatePuzzleByScore, generatePuzzleHybrid } from './puzzle.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -16,11 +16,16 @@ app.get('/api/puzzle', (req, res) => {
   if (N < 4 || N > 9) return res.status(400).json({ error: 'N must be 4-9' });
 
   let puzzle;
-  if (req.query.targetScore) {
+  if (req.query.difficulty && req.query.targetScore) {
+    // Hybrid: label + score refinement
+    puzzle = generatePuzzleHybrid(N, req.query.difficulty, parseFloat(req.query.targetScore));
+  } else if (req.query.targetScore) {
+    // Pure score matching
     const targetScore = parseFloat(req.query.targetScore);
     const tolerance = parseFloat(req.query.tolerance) || 0.25;
     puzzle = generatePuzzleByScore(N, targetScore, tolerance);
   } else {
+    // Pure label matching
     const difficulty = req.query.difficulty || null;
     const fallbacks = req.query.fallbacks ? req.query.fallbacks.split(',') : undefined;
     puzzle = generatePuzzle(N, difficulty, fallbacks);

@@ -17,6 +17,13 @@ export async function fetchPuzzleByScore(N, targetScore, tolerance) {
   return res.json();
 }
 
+export async function fetchPuzzleHybrid(N, difficulty, targetScore) {
+  const params = new URLSearchParams({ N, difficulty, targetScore });
+  const res = await fetch('/api/puzzle?' + params);
+  if (!res.ok) throw new Error('Failed to fetch puzzle');
+  return res.json();
+}
+
 export function prefetchPuzzle(N, difficulty, fallbacks) {
   prefetchedPuzzle = null;
   prefetchPromise = fetchPuzzle(N, difficulty, fallbacks).then(p => { prefetchedPuzzle = p; }).catch(() => {});

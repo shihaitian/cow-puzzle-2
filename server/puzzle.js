@@ -115,7 +115,7 @@ export function generatePuzzle(N, targetDifficulty, fallbacks) {
 }
 
 // Generate a puzzle matching a target score range.
-// Returns the puzzle whose score is closest to targetScore within [minScore, maxScore].
+// Returns the puzzle whose score is closest to targetScore within tolerance.
 export function generatePuzzleByScore(N, targetScore, tolerance) {
   const minScore = targetScore * (1 - (tolerance || 0.25));
   const maxScore = targetScore * (1 + (tolerance || 0.25));
@@ -142,4 +142,35 @@ export function generatePuzzleByScore(N, targetScore, tolerance) {
     }
   }
   return bestPuzzle || anyValid;
+}
+
+// Hybrid: match by difficulty label first, then pick the one with score closest to target.
+// Best of both worlds: label guarantees correct technique tier, score refines within tier.
+export function generatePuzzleHybrid(N, targetDifficulty, targetScore) {
+  let bestPuzzle = null;
+  let bestDist = Infinity;
+  let labelMatch = null;
+
+  for (let attempt = 0; attempt < MAX_GEN_ATTEMPTS; attempt++) {
+    const cows = generateCowPositions(N);
+    if (!cows) continue;
+    const colorBoard = growRegions(N, cows);
+    if (!colorBoard) continue;
+    if (countSolutions(N, colorBoard) !== 1) continue;
+    const result = solvePuzzle(N, colorBoard);
+    if (!result.solved) continue;
+    if (result.difficulty !== targetDifficulty) continue; // strict label filter
+
+    const puzzle = { N, colorBoard, cowPositions: cows, difficulty: result.difficulty, profile: result.profile };
+    if (!labelMatch) labelMatch = puzzle;
+
+    if (targetScore != null) {
+      const dist = Math.abs(result.profile.score - targetScore);
+      if (dist < bestDist) { bestDist = dist; bestPuzzle = puzzle; }
+      if (dist < 1.0) return bestPuzzle; // close enough
+    } else {
+      return puzzle; // no score preference, return first label match
+    }
+  }
+  return bestPuzzle || labelMatch;
 }
